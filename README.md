@@ -31,3 +31,7 @@ npm start
 ดู [สถาปัตยกรรม](docs/architecture.md) · [งานวิจัย](research/P0.md) · [ผลทดสอบ](docs/QA.md) · [แผนงาน](ROADMAP.md)
 
 Mali ใช้ SIL OFL, PDF.js ใช้ Apache 2.0, jsPDF ใช้ MIT ดู LICENSE.txt และ vendor หลัง build เผยแพร่เฉพาะตัวอย่างที่ได้รับอนุญาต
+
+## ลายมือแนะนำ
+
+เลือกกล่องข้อความแล้วแตะตัวอย่าง Itim, Sriracha, Charm หรือ Pattaya ฟอนต์จะถูกบันทึกแยกต่อกล่องและใช้ตอนส่งออก เลือกใช้ลายมือของฉันเพื่อกลับไปใช้คลังเดิมพร้อม Mali สำหรับตัวที่ยังขาด ฟอนต์ทั้งห้าติดตั้งจาก Fontsource และแนบใบอนุญาตไว้ใน vendor

@@ -52,6 +52,7 @@ import {
 } from "../../../packages/document-editor";
 import {
   raster,
+  recommended,
   validate,
   type Box,
   type Bank,
@@ -155,6 +156,15 @@ export default function Studio() {
         document.fonts.load("32px Mali", "กี่น้ำ"),
         document.fonts.load("32px Mali", "Hello"),
       ]);
+      await Promise.all(
+        recommended.map(async (family) => {
+          try {
+            await document.fonts.load("32px " + family, "กี่น้ำ Hello");
+          } catch {
+            warn("โหลดฟอนต์ " + family + " ไม่ได้ ลองรีเฟรชหน้าเว็บ");
+          }
+        }),
+      );
       let people = await db.profiles.toArray(),
         active = "";
       try {
@@ -259,6 +269,13 @@ export default function Studio() {
   const content = d.pages.flatMap((a) => a.boxes.map((v) => v.text)).join(" "),
     chars = unique(content),
     missing = chars.filter((g) => !bank[g]?.length);
+  const fallback = unique(
+    d.pages
+      .flatMap((pg) =>
+        pg.boxes.filter((v) => !v.hidden && !v.font).map((v) => v.text),
+      )
+      .join(" "),
+  ).filter((g) => !bank[g]?.length);
   function edit(u: Partial<Project>, tag = "") {
     let now = Date.now();
     if (!tag || tag !== last.current.tag || now - last.current.at > 550) {
@@ -295,7 +312,7 @@ export default function Studio() {
     let a =
       copy && b
         ? { ...b, id: uid(), x: b.x + 15, y: b.y + 22, hidden: false }
-        : box();
+        : { ...box(), font: b?.font };
     a.width = Math.min(a.width, p.w * 0.78);
     a.x = Math.min(a.x, p.w - a.width);
     if (!copy) a.y = Math.min(p.h - 65, 78 + p.boxes.length * 76);
@@ -614,9 +631,11 @@ export default function Studio() {
                       <small>
                         {b.hidden
                           ? "กล่องนี้ถูกซ่อน"
-                          : missing.length
-                            ? "ใช้ Mali แทนตัวที่ยังไม่ได้สอน"
-                            : "ใช้ลายมือของคุณ"}
+                          : b.font
+                            ? "ลายมือแนะนำ · " + b.font
+                            : unique(b.text).some((g) => !bank[g]?.length)
+                              ? "ใช้ Mali แทนตัวที่ยังไม่ได้สอน"
+                              : "ใช้ลายมือของคุณ"}
                       </small>
                       <small>{b.text.length} / 5000</small>
                     </div>
@@ -639,24 +658,64 @@ export default function Studio() {
                     จัดการ
                   </button>
                 </div>
-                <select
-                  aria-label="โปรไฟล์ลายมือ"
-                  value={person.id}
-                  onChange={(e) => edit({ profile: e.target.value })}
-                >
-                  {profiles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.title}
-                    </option>
-                  ))}
-                </select>
-                <button className="wide active" onClick={() => open("ฝึกลายมือ")}>
-                  <PenLine />
-                  สอนลายมือ
-                  <span>
-                    {chars.length - missing.length}/{chars.length} กลุ่ม
-                  </span>
-                </button>
+                {b && (
+                  <div
+                    className="styles"
+                    role="group"
+                    aria-label="ลายมือสำหรับกล่องนี้"
+                  >
+                    <button
+                      className="personal"
+                      aria-pressed={!b.font}
+                      onClick={() => change({ font: undefined })}
+                    >
+                      <PenLine />
+                      ใช้ลายมือของฉัน{!b.font && <Check />}
+                    </button>
+                    <small>ลายมือแนะนำ</small>
+                    <div className="typefaces">
+                      {recommended.map((font) => (
+                        <button
+                          key={font}
+                          aria-label={font}
+                          aria-pressed={b.font === font}
+                          onClick={() => change({ font })}
+                        >
+                          <span style={{ fontFamily: font }}>วันนี้มีความสุข</span>
+                          <small>
+                            {font}
+                            {b.font === font && <Check />}
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {!b?.font && (
+                  <>
+                    <select
+                      aria-label="โปรไฟล์ลายมือ"
+                      value={person.id}
+                      onChange={(e) => edit({ profile: e.target.value })}
+                    >
+                      {profiles.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="wide active"
+                      onClick={() => open("ฝึกลายมือ")}
+                    >
+                      <PenLine />
+                      สอนลายมือ
+                      <span>
+                        {chars.length - missing.length}/{chars.length} กลุ่ม
+                      </span>
+                    </button>
+                  </>
+                )}
                 {b && (
                   <>
                     <hr />
@@ -998,10 +1057,10 @@ export default function Studio() {
         {panel === "ส่งออก" && (
           <>
             <p>ส่งออกเฉพาะชั้นงานที่เปิดให้เห็น PDF จะรวมข้อความและพื้นหลังเป็นภาพ</p>
-            {!!missing.length && (
+            {!!fallback.length && (
               <p>
-                มี {missing.length} กลุ่มที่ใช้ฟอนต์สำรอง เช่น{" "}
-                {missing.slice(0, 7).join(" · ")}
+                มี {fallback.length} กลุ่มที่ใช้ฟอนต์สำรอง เช่น{" "}
+                {fallback.slice(0, 7).join(" · ")}
               </p>
             )}
             <button className="wide primary" onClick={() => exportDoc(true)}>

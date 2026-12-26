@@ -12,10 +12,14 @@ for (const f of [
     "apps/web/public/vendor/" +
       (f.endsWith("LICENSE") ? f.split("/")[0] + ".txt" : f.split("/").at(-1)),
   );
-for (const lang of ["latin", "thai"]) {
-  let name = "mali-" + lang + "-400-normal.woff2";
+for (const family of ["mali", "itim", "sriracha", "charm", "pattaya"]) {
+  const root = "node_modules/@fontsource/" + family;
   fs.copyFileSync(
-    "node_modules/@fontsource/mali/files/" + name,
-    "apps/web/public/" + name,
+    root + "/LICENSE",
+    "apps/web/public/vendor/" + family + "-LICENSE.txt",
   );
+  for (const lang of ["latin", "thai"]) {
+    const name = family + "-" + lang + "-400-normal.woff2";
+    fs.copyFileSync(root + "/files/" + name, "apps/web/public/" + name);
+  }
 }
