@@ -1,4 +1,5 @@
 "use client";
+import Account from "./account";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { create } from "zustand";
 import {
@@ -1073,6 +1074,7 @@ export default function Studio() {
         )}
         {panel === "สมุดของฉัน" && (
           <>
+            <Account />
             <div className="strip">
               <button onClick={() => open("ตั้งค่า")}>ตั้งค่า</button>
               <button onClick={createDoc} className="primary">
@@ -1150,6 +1152,7 @@ export default function Studio() {
         )}
         {panel === "ตั้งค่า" && (
           <>
+            <Account />
             <button className="wide" onClick={() => open("โปรไฟล์ลายมือ")}>
               จัดการและสำรองลายมือ
             </button>

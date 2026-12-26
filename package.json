@@ -4,7 +4,7 @@
   "version": "4.2.0",
   "scripts": {
     "build": "node vendor.cjs && next build apps/web --webpack && node publish.cjs",
-    "test": "node tests/shape.cjs && vitest run",
+    "test": "node --test tests/auth.mjs && node tests/shape.cjs && vitest run",
     "start": "python3 -m http.server 8080 -d dist",
     "dev:web": "node vendor.cjs && next dev apps/web"
   },
@@ -20,6 +20,7 @@
     "@fontsource/srisakdi": "6.0.0",
     "@tailwindcss/postcss": "4",
     "dexie": "4",
+    "jose": "6.3.1",
     "jspdf": "4.2.1",
     "konva": "10",
     "lucide-react": "latest",
