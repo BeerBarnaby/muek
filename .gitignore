@@ -1,0 +1,17 @@
+node_modules/
+.DS_Store
+.env*
+muek.json
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.webp
+.next/
+apps/web/out/
+apps/web/public/vendor/
+apps/web/public/*.woff2
+*.tsbuildinfo
+playwright-report/
+test-results/
+apps/web/next-env.d.ts
