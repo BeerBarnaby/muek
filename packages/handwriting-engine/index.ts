@@ -96,7 +96,17 @@ export function pen(
     }
   });
 }
-export const recommended = ["Itim", "Sriracha", "Charm", "Pattaya"] as const;
+export const recommended = [
+  "Playpen Sans Thai",
+  "Kodchasan",
+  "Charmonman",
+  "Srisakdi",
+  "Itim",
+  "Sriracha",
+  "Charm",
+  "Pattaya",
+  "Mali",
+] as const;
 export type Box = {
   font?: (typeof recommended)[number];
   id: string;
@@ -125,7 +135,7 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
     fs = b.fs,
     f = b.flow / 100,
     rand = random(b.seed);
-  const font = fs + "px " + (b.font || "Mali") + ", Mali, sans-serif";
+  const font = `${fs}px "${b.font || "Mali"}", Mali, sans-serif`;
   c.font = font;
   let x = 5,
     y = fs * 1.15,

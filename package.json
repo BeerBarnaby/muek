@@ -1,7 +1,7 @@
 {
   "name": "muek",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.2.0",
   "scripts": {
     "build": "node vendor.cjs && next build apps/web --webpack && node publish.cjs",
     "test": "node tests/shape.cjs && vitest run",
@@ -10,10 +10,14 @@
   },
   "dependencies": {
     "@fontsource/charm": "6.0.0",
+    "@fontsource/charmonman": "6.0.0",
     "@fontsource/itim": "6.0.0",
+    "@fontsource/kodchasan": "6.0.0",
     "@fontsource/mali": "5.3.1",
     "@fontsource/pattaya": "6.0.0",
+    "@fontsource/playpen-sans-thai": "6.0.0",
     "@fontsource/sriracha": "6.0.0",
+    "@fontsource/srisakdi": "6.0.0",
     "@tailwindcss/postcss": "4",
     "dexie": "4",
     "jspdf": "4.2.1",

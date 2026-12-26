@@ -12,7 +12,17 @@ for (const f of [
     "apps/web/public/vendor/" +
       (f.endsWith("LICENSE") ? f.split("/")[0] + ".txt" : f.split("/").at(-1)),
   );
-for (const family of ["mali", "itim", "sriracha", "charm", "pattaya"]) {
+for (const family of [
+  "playpen-sans-thai",
+  "kodchasan",
+  "charmonman",
+  "srisakdi",
+  "itim",
+  "sriracha",
+  "charm",
+  "pattaya",
+  "mali",
+]) {
   const root = "node_modules/@fontsource/" + family;
   fs.copyFileSync(
     root + "/LICENSE",

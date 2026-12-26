@@ -29,12 +29,29 @@ test("Thai presets persist and change both exported formats", async ({
     page.getByRole("button", { name, exact: true }).click();
   const png = new Set<string>(),
     pdf = new Set<string>();
-  for (const family of ["Itim", "Sriracha", "Charm", "Pattaya"]) {
+  test.setTimeout(90000);
+  const families = [
+    "Playpen Sans Thai",
+    "Kodchasan",
+    "Charmonman",
+    "Srisakdi",
+    "Itim",
+    "Sriracha",
+    "Charm",
+    "Pattaya",
+    "Mali",
+  ];
+  for (const family of families) {
     await click(family);
-    await expect(page.getByRole("button", { name: family })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(
+      await page.evaluate(async (name) => {
+        const loaded = await document.fonts.load(`24px "${name}"`, "กี่ น้ำ 123");
+        return loaded.length;
+      }, family),
+    ).toBeGreaterThanOrEqual(2);
+    await expect(
+      page.getByRole("button", { name: family, exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     for (const format of ["PNG", "PDF"]) {
       await click("ส่งออก");
       const event = page.waitForEvent("download");
@@ -53,13 +70,12 @@ test("Thai presets persist and change both exported formats", async ({
       }
     }
   }
-  expect(png.size).toBe(4);
-  expect(pdf.size).toBe(4);
+  expect(png.size).toBe(families.length);
+  expect(pdf.size).toBe(families.length);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Pattaya" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    page.getByRole("button", { name: "Mali", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await click("ใช้ลายมือของฉัน");
   await expect(page.getByLabel("โปรไฟล์ลายมือ")).toBeVisible();
 });

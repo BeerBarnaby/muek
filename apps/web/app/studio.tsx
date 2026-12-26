@@ -159,7 +159,7 @@ export default function Studio() {
       await Promise.all(
         recommended.map(async (family) => {
           try {
-            await document.fonts.load("32px " + family, "กี่น้ำ Hello");
+            await document.fonts.load(`32px "${family}"`, "กี่น้ำ Hello");
           } catch {
             warn("โหลดฟอนต์ " + family + " ไม่ได้ ลองรีเฟรชหน้าเว็บ");
           }
@@ -672,7 +672,7 @@ export default function Studio() {
                       <PenLine />
                       ใช้ลายมือของฉัน{!b.font && <Check />}
                     </button>
-                    <small>ลายมือแนะนำ</small>
+                    <small>ลายมือแนะนำ · {recommended.length} แบบ</small>
                     <div className="typefaces">
                       {recommended.map((font) => (
                         <button
@@ -681,7 +681,7 @@ export default function Studio() {
                           aria-pressed={b.font === font}
                           onClick={() => change({ font })}
                         >
-                          <span style={{ fontFamily: font }}>วันนี้มีความสุข</span>
+                          <span style={{ fontFamily: font }}>วันดี ๆ</span>
                           <small>
                             {font}
                             {b.font === font && <Check />}

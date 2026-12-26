@@ -754,3 +754,72 @@ h2 {
   height: 15px;
   width: 15px;
 }
+
+@font-face {
+  font-family: "Playpen Sans Thai";
+  src: url(/playpen-sans-thai-thai-400-normal.woff2) format("woff2");
+  unicode-range: U+0E00-0E7F;
+}
+@font-face {
+  font-family: "Playpen Sans Thai";
+  src: url(/playpen-sans-thai-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF;
+}
+
+@font-face {
+  font-family: "Kodchasan";
+  src: url(/kodchasan-thai-400-normal.woff2) format("woff2");
+  unicode-range: U+0E00-0E7F;
+}
+@font-face {
+  font-family: "Kodchasan";
+  src: url(/kodchasan-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF;
+}
+
+@font-face {
+  font-family: "Charmonman";
+  src: url(/charmonman-thai-400-normal.woff2) format("woff2");
+  unicode-range: U+0E00-0E7F;
+}
+@font-face {
+  font-family: "Charmonman";
+  src: url(/charmonman-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF;
+}
+
+@font-face {
+  font-family: "Srisakdi";
+  src: url(/srisakdi-thai-400-normal.woff2) format("woff2");
+  unicode-range: U+0E00-0E7F;
+}
+@font-face {
+  font-family: "Srisakdi";
+  src: url(/srisakdi-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF;
+}
+
+.typefaces button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.typefaces small {
+  white-space: normal;
+  line-height: 1.2;
+  min-height: 18px;
+  text-align: left;
+  gap: 2px;
+}
+.typefaces small svg {
+  flex: none;
+}
+.typefaces button {
+  padding: 5px 7px;
+}
+.typefaces span {
+  font-size: 19px;
+  line-height: 2;
+}
+.typefaces button[aria-pressed="true"] small {
+  color: var(--blue);
+  font-weight: 600;
+}
