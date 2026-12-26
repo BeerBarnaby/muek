@@ -1,0 +1,1132 @@
+"use client";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { create } from "zustand";
+import {
+  Undo2,
+  Redo2,
+  Plus,
+  FileUp,
+  FolderOpen,
+  PenLine,
+  Download,
+  Trash2,
+  Copy,
+  Layers,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
+  Hand,
+  Eye,
+  EyeOff,
+  X,
+  ArrowUp,
+  ArrowDown,
+  ScanLine,
+  Check,
+  RefreshCw,
+  FilePlus2,
+  NotebookPen,
+  SquarePen,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Paper } from "../../../packages/ui/paper";
+import Training from "../../../packages/ui/training";
+import {
+  db,
+  project,
+  uid,
+  background,
+  sheet,
+  box,
+  blob,
+  flatten,
+  readFile,
+  pdfExport,
+  download,
+  type Project,
+  type Profile,
+  type Sheet,
+} from "../../../packages/document-editor";
+import {
+  raster,
+  validate,
+  type Box,
+  type Bank,
+} from "../../../packages/handwriting-engine";
+import { unique } from "../../../packages/thai-processing";
+const ui = create<{ zoom: number; pan: boolean; tab: number; guides: boolean }>(
+  () => ({ zoom: 1, pan: false, tab: 0, guides: true }),
+);
+const set = ui.setState;
+const templates = ["บรรทัด", "ตาราง", "จุด", "เปล่า"];
+const welcome =
+  "ถึงตัวฉันในวันข้างหน้า\n\nวันนี้อาจจะเหนื่อยหน่อยนะ\nแต่ค่อย ๆ เดินไปทีละก้าวก็ได้\nเก่งมากแล้วที่มาไกลขนาดนี้\n\nอย่าลืมยิ้มให้ตัวเองบ่อย ๆ :)\n\nจากฉันในวันนี้";
+function range(
+  label: string,
+  v: number,
+  min: number,
+  max: number,
+  save: (n: number) => void,
+  suffix = "",
+) {
+  return (
+    <label className="range">
+      <span>{label}</span>
+      <input
+        aria-label={label}
+        type="range"
+        min={min}
+        max={max}
+        value={v}
+        onChange={(e) => save(+e.target.value)}
+      />
+      <output>
+        {v}
+        {suffix}
+      </output>
+    </label>
+  );
+}
+function icon(
+  label: string,
+  action: () => void,
+  child: ReactNode,
+  off = false,
+  active = false,
+) {
+  return (
+    <button
+      className={"icon " + (active ? "active" : "")}
+      disabled={off}
+      title={label}
+      aria-label={label}
+      onClick={action}
+    >
+      {child}
+    </button>
+  );
+}
+function remember(id: string) {
+  try {
+    localStorage.muekCurrent = id;
+  } catch {}
+}
+export default function Studio() {
+  const { zoom, pan, tab, guides } = ui();
+  const [doc, put] = useState<Project>(),
+    [profiles, setProfiles] = useState<Profile[]>([]),
+    [all, list] = useState<Project[]>([]),
+    [page, go] = useState(0),
+    [idx, choose] = useState(0),
+    [status, state] = useState("กำลังเปิด…"),
+    [err, warn] = useState(""),
+    [busy, progress] = useState(""),
+    [panel, open] = useState(""),
+    [bg, got] = useState<Awaited<ReturnType<typeof background>>>(),
+    [title, rename] = useState(""),
+    [style, pick] = useState(templates[0]);
+  const history = useRef<Project[]>([]),
+    future = useRef<Project[]>([]),
+    dialog = useRef<HTMLDialogElement>(null),
+    source = useRef<HTMLInputElement>(null),
+    restore = useRef<HTMLInputElement>(null),
+    text = useRef<HTMLTextAreaElement>(null),
+    serial = useRef(0),
+    last = useRef({ tag: "", at: 0 });
+  function problem(e: any) {
+    warn(e?.message || "ทำรายการไม่ได้ กรุณาลองอีกครั้ง");
+  }
+  async function task(label: string, fn: () => Promise<void>) {
+    progress(label);
+    try {
+      await fn();
+    } catch (e) {
+      problem(e);
+    } finally {
+      progress("");
+    }
+  }
+  useEffect(() => {
+    async function init() {
+      await Promise.all([
+        document.fonts.load("32px Mali", "กี่น้ำ"),
+        document.fonts.load("32px Mali", "Hello"),
+      ]);
+      let people = await db.profiles.toArray(),
+        active = "";
+      try {
+        active = localStorage.muekCurrent;
+      } catch {}
+      if (!people.length) {
+        let bank: Bank = {};
+        try {
+          bank = validate(JSON.parse(localStorage.muek || "{}"));
+        } catch {
+          warn("อ่านคลัง V3 ไม่ได้ ข้อมูลเดิมยังอยู่ ลองนำเข้าไฟล์สำรอง");
+        }
+        let first = { id: uid(), title: "ลายมือของฉัน", bank };
+        await db.profiles.put(first);
+        people = [first];
+      }
+      setProfiles(people);
+      let d = active ? await db.projects.get(active) : undefined;
+      if (!d) d = await db.projects.orderBy("updated").last();
+      if (!d)
+        d = project("บันทึกถึงตัวเอง", people[0].id, [sheet("บรรทัด", welcome)]);
+      switchTo(d);
+    }
+    init().catch(problem);
+  }, []);
+  function save(d: Project) {
+    let n = ++serial.current;
+    state("กำลังบันทึก…");
+    db.projects
+      .put(d)
+      .then(() => {
+        if (n === serial.current) state("บันทึกในเครื่องแล้ว");
+      })
+      .catch((e) => {
+        state("บันทึกไม่สำเร็จ");
+        problem(e);
+      });
+  }
+  function switchTo(d: Project) {
+    history.current = [];
+    future.current = [];
+    go(0);
+    choose(0);
+    put(d);
+    remember(d.id);
+    save(d);
+    open("");
+    set({ tab: 0, zoom: 1, pan: false });
+  }
+  useEffect(() => {
+    let el = dialog.current;
+    if (!el) return;
+    if (panel && !el.open) el.showModal();
+    if (!panel) el.close();
+  }, [panel]);
+  function undo(forward = false) {
+    if (!doc) return;
+    let src = forward ? future : history,
+      dst = forward ? history : future,
+      d = src.current.pop();
+    if (!d) return;
+    dst.current.push(doc);
+    go(Math.min(page, d.pages.length - 1));
+    choose(0);
+    put(d);
+    save(d);
+    last.current.tag = "";
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (panel || busy || !doc) return;
+      const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(
+        (e.target as HTMLElement).tagName,
+      );
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
+        e.preventDefault();
+        undo(e.shiftKey);
+      }
+      if (!typing && b && e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        let n = e.shiftKey ? 10 : 1;
+        patch(b.id, {
+          x:
+            b.x +
+            n *
+              (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")),
+          y:
+            b.y +
+            n * (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp")),
+        });
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  if (!doc) return <p className="loading">{err || status}</p>;
+  const d = doc,
+    p = d.pages[page],
+    b = p.boxes[idx],
+    person = profiles.find((v) => v.id === d.profile) || profiles[0],
+    bank = person.bank;
+  const content = d.pages.flatMap((a) => a.boxes.map((v) => v.text)).join(" "),
+    chars = unique(content),
+    missing = chars.filter((g) => !bank[g]?.length);
+  function edit(u: Partial<Project>, tag = "") {
+    let now = Date.now();
+    if (!tag || tag !== last.current.tag || now - last.current.at > 550) {
+      history.current.push(d);
+      if (history.current.length > 60) history.current.shift();
+    }
+    future.current = [];
+    last.current = { tag, at: now };
+    let next = { ...d, ...u, updated: now };
+    put(next);
+    save(next);
+  }
+  function pagePatch(u: Partial<Sheet>, tag = "") {
+    edit(
+      { pages: d.pages.map((v, i) => (i === page ? { ...v, ...u } : v)) },
+      tag,
+    );
+  }
+  function patch(id: string, u: Partial<Box>) {
+    pagePatch(
+      { boxes: p.boxes.map((a) => (a.id === id ? { ...a, ...u } : a)) },
+      id + Object.keys(u).join(),
+    );
+  }
+  function change(u: Partial<Box>) {
+    if (b) patch(b.id, u);
+  }
+  function focusBox(i: number) {
+    choose(i);
+    set({ tab: 0, pan: false });
+    requestAnimationFrame(() => text.current?.focus());
+  }
+  function add(copy = false) {
+    let a =
+      copy && b
+        ? { ...b, id: uid(), x: b.x + 15, y: b.y + 22, hidden: false }
+        : box();
+    a.width = Math.min(a.width, p.w * 0.78);
+    a.x = Math.min(a.x, p.w - a.width);
+    if (!copy) a.y = Math.min(p.h - 65, 78 + p.boxes.length * 76);
+    pagePatch({ boxes: [...p.boxes, a] });
+    focusBox(p.boxes.length);
+  }
+  function paginate() {
+    if (b.angle !== 0) {
+      warn("ตั้งมุมกล่องเป็น 0° ก่อนแบ่งหน้า");
+      return;
+    }
+    let rest = b.text.normalize("NFC"),
+      chunks: string[] = [];
+    while (rest) {
+      const result = raster({ ...b, text: rest }, bank, p.h - b.y);
+      if (result.tooWide || b.y + b.fs * 1.62 > p.h || result.cut === 0) {
+        warn("ย้ายกล่องขึ้นหรือขยายความกว้างก่อนแบ่งหน้า");
+        return;
+      }
+      if (result.cut < 0) {
+        chunks.push(rest);
+        break;
+      }
+      chunks.push(rest.slice(0, result.cut));
+      rest = rest.slice(result.cut).replace(/^\n/, "");
+      if (chunks.length >= 100) {
+        warn("ข้อความยาวเกิน 100 หน้า ลองย่อขนาดตัวอักษร");
+        return;
+      }
+    }
+    if (chunks.length < 2) {
+      warn("ข้อความพอดีกับหน้านี้แล้ว");
+      return;
+    }
+    let pages = d.pages.slice();
+    pages[page] = {
+      ...p,
+      boxes: p.boxes.map((v) =>
+        v.id === b.id ? { ...v, text: chunks[0] } : v,
+      ),
+    };
+    pages.splice(
+      page + 1,
+      0,
+      ...chunks
+        .slice(1)
+        .map((t) => ({ ...p, boxes: [{ ...b, id: uid(), text: t }] })),
+    );
+    edit({ pages });
+  }
+  function move(delta: number) {
+    let a = p.boxes.slice();
+    a.splice(idx, 1);
+    a.splice(idx + delta, 0, b);
+    pagePatch({ boxes: a });
+    choose(idx + delta);
+  }
+  function navigate(i: number) {
+    go(i);
+    choose(0);
+    set({ zoom: 1, pan: false });
+  }
+  function addPage(copy = false) {
+    let pages = d.pages.slice();
+    pages.splice(
+      page + 1,
+      0,
+      copy
+        ? { ...p, boxes: p.boxes.map((v) => ({ ...v, id: uid() })) }
+        : sheet(templates.includes(p.template) ? p.template : "บรรทัด"),
+    );
+    edit({ pages });
+    navigate(page + 1);
+  }
+  function updateProfile(q: Profile) {
+    setProfiles((old) => [...old.filter((v) => v.id !== q.id), q]);
+    db.profiles.put(q).catch((e) => {
+      alert("เก็บลายมือไม่ได้ กรุณาสำรองก่อนออก");
+      problem(e);
+    });
+  }
+  function newPerson(bank: Bank = {}) {
+    let name = prompt(
+      "ชื่อโปรไฟล์ลายมือ",
+      "ลายมือ " + (profiles.length + 1),
+    )?.trim();
+    if (!name) return;
+    let q = { id: uid(), title: name, bank };
+    updateProfile(q);
+    edit({ profile: q.id });
+  }
+  function createDoc() {
+    pick("บรรทัด");
+    rename("");
+    open("สมุดใหม่");
+  }
+  function arrange(blank = false) {
+    if (!bg || !b) return;
+    if (blank) {
+      if (!bg.empty.length || bg.empty[1] - bg.empty[0] < b.fs * 1.7) {
+        warn("ไม่พบพื้นที่ว่างที่กว้างพอ");
+        return;
+      }
+      change({ y: bg.empty[0] + 4 });
+      return;
+    }
+    let gaps = bg.lines
+      .slice(1)
+      .map((v, i) => v - bg.lines[i])
+      .filter((n) => n >= 15 && n <= 125)
+      .sort((a, b) => a - b);
+    let step = gaps[Math.floor(gaps.length / 2)];
+    if (!step) {
+      warn("ตรวจไม่พบบรรทัดต่อเนื่อง ปรับระยะบรรทัดด้วยตนเองได้");
+      return;
+    }
+    let fs = Math.min(b.fs, Math.floor(step * 0.7)),
+      line = bg.lines
+        .filter((y) => y > fs * 1.2)
+        .sort((a, c) => Math.abs(a - b.y - fs) - Math.abs(c - b.y - fs))[0];
+    if (line) change({ fs, step, y: line - fs * 1.15 });
+  }
+  async function files() {
+    list(await db.projects.orderBy("updated").reverse().toArray());
+    open("สมุดของฉัน");
+  }
+  function exportDoc(pdf: boolean) {
+    open("");
+    task("กำลังบันทึก…", async () => {
+      download(
+        pdf
+          ? await pdfExport(d, bank, progress)
+          : await blob(await flatten(p, bank)),
+        d.title + (pdf ? ".pdf" : "-" + (page + 1) + ".png"),
+      );
+    });
+  }
+  return (
+    <main>
+      <header>
+        <button className="brand" onClick={files} aria-label="สมุดของฉัน">
+          <svg
+            width="42"
+            height="34"
+            viewBox="0 0 48 38"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+          >
+            <path d="M3 28Q28 -9 21 10T14 28Q39 -4 31 15T28 28Q38 18 39 24T46 25" />
+          </svg>
+          หมึก
+        </button>
+        <div className="name">
+          <input
+            aria-label="ชื่อสมุด"
+            maxLength={100}
+            value={d.title}
+            onChange={(e) => edit({ title: e.target.value }, "name")}
+          />
+          <small role="status">
+            <Check />
+            {status}
+          </small>
+        </div>
+        <div className="commands">
+          {icon("เปิดสมุด", files, <FolderOpen />)}
+          {icon("สมุดใหม่", createDoc, <FilePlus2 />)}
+          {icon("ตั้งค่า", () => open("ตั้งค่า"), <Settings />)}
+          <button className="primary" onClick={() => open("ส่งออก")}>
+            <Download />
+            ส่งออก
+          </button>
+        </div>
+      </header>
+      <div className="desk">
+        <section>
+          <nav>
+            <div>
+              {icon("เลิกทำ", () => undo(), <Undo2 />, !history.current.length)}
+              {icon(
+                "ทำซ้ำ",
+                () => undo(true),
+                <Redo2 />,
+                !future.current.length,
+              )}
+            </div>
+            <div>
+              <button onClick={() => source.current?.click()}>
+                <FileUp />
+                เปิดไฟล์
+              </button>
+              <button onClick={() => add()}>
+                <Plus />
+                ข้อความ
+              </button>
+            </div>
+            <div>
+              {icon(
+                "เลื่อนกระดาษ",
+                () => set({ pan: !pan }),
+                <Hand />,
+                false,
+                pan,
+              )}
+              {icon(
+                "ย่อ",
+                () => set({ zoom: Math.max(0.5, zoom - 0.25) }),
+                <ZoomOut />,
+                zoom <= 0.5,
+              )}
+              <button className="zoom" onClick={() => set({ zoom: 1 })}>
+                {Math.round(zoom * 100)}%
+              </button>
+              {icon(
+                "ขยาย",
+                () => set({ zoom: Math.min(3, zoom + 0.25) }),
+                <ZoomIn />,
+                zoom >= 3,
+              )}
+            </div>
+          </nav>
+          <Paper
+            p={p}
+            bank={bank}
+            idx={idx}
+            choose={choose}
+            patch={patch}
+            zoom={zoom}
+            pan={pan}
+            guides={guides}
+            got={got}
+          />
+          <footer>
+            {icon("หน้าก่อน", () => navigate(page - 1), <ChevronLeft />, !page)}
+            <button onClick={() => set({ tab: 1 })}>
+              หน้า {page + 1} / {d.pages.length}
+            </button>
+            {icon(
+              "หน้าถัดไป",
+              () => navigate(page + 1),
+              <ChevronRight />,
+              page === d.pages.length - 1,
+            )}
+            <i />
+            {icon("เพิ่มหน้า", () => addPage(), <Plus />)}
+            {icon("ทำสำเนาหน้า", () => addPage(true), <Copy />)}
+            {icon(
+              "ลบหน้า",
+              () => {
+                if (confirm("ลบหน้านี้?")) {
+                  edit({ pages: d.pages.filter((_, i) => i !== page) });
+                  navigate(Math.max(0, page - 1));
+                }
+              },
+              <Trash2 />,
+              d.pages.length === 1,
+            )}
+          </footer>
+        </section>
+        <aside>
+          <div className="tabs">
+            {["ข้อความ", "กระดาษ", "ชั้นงาน"].map((s, i) => (
+              <button
+                key={s}
+                className={tab === i ? "here" : ""}
+                onClick={() => set({ tab: i })}
+              >
+                {
+                  [
+                    <SlidersHorizontal key="a" />,
+                    <NotebookPen key="b" />,
+                    <Layers key="c" />,
+                  ][i]
+                }
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="controls">
+            {tab === 0 && (
+              <>
+                {b ? (
+                  <>
+                    <div className="row">
+                      <b>กล่องข้อความ {idx + 1}</b>
+                      <div>
+                        {icon(
+                          "เขียนใหม่",
+                          () => change({ seed: (Math.random() * 1e8) | 0 }),
+                          <RefreshCw />,
+                        )}
+                        {icon("สำเนากล่อง", () => add(true), <Copy />)}
+                        {icon(
+                          "ลบกล่อง",
+                          () => {
+                            pagePatch({
+                              boxes: p.boxes.filter((v) => v !== b),
+                            });
+                            choose(0);
+                          },
+                          <Trash2 />,
+                        )}
+                      </div>
+                    </div>
+                    <textarea
+                      ref={text}
+                      aria-label="ข้อความ"
+                      maxLength={5000}
+                      value={b.text}
+                      placeholder="พิมพ์หรือวางข้อความที่นี่"
+                      onChange={(e) => change({ text: e.target.value })}
+                    />
+                    <div className="row">
+                      <small>
+                        {b.hidden
+                          ? "กล่องนี้ถูกซ่อน"
+                          : missing.length
+                            ? "ใช้ Mali แทนตัวที่ยังไม่ได้สอน"
+                            : "ใช้ลายมือของคุณ"}
+                      </small>
+                      <small>{b.text.length} / 5000</small>
+                    </div>
+                    {!p.asset && b.text && (
+                      <button className="link" onClick={paginate}>
+                        แบ่งข้อความล้นเป็นหน้าใหม่
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button className="wide active" onClick={() => add()}>
+                    <Plus />
+                    เพิ่มกล่องข้อความ
+                  </button>
+                )}
+                <hr />
+                <div className="row">
+                  <b>ลายมือ</b>
+                  <button className="link" onClick={() => open("โปรไฟล์ลายมือ")}>
+                    จัดการ
+                  </button>
+                </div>
+                <select
+                  aria-label="โปรไฟล์ลายมือ"
+                  value={person.id}
+                  onChange={(e) => edit({ profile: e.target.value })}
+                >
+                  {profiles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.title}
+                    </option>
+                  ))}
+                </select>
+                <button className="wide active" onClick={() => open("ฝึกลายมือ")}>
+                  <PenLine />
+                  สอนลายมือ
+                  <span>
+                    {chars.length - missing.length}/{chars.length} กลุ่ม
+                  </span>
+                </button>
+                {b && (
+                  <>
+                    <hr />
+                    <div className="row">
+                      <b>ปากกา</b>
+                      <select
+                        aria-label="ประเภทปากกา"
+                        value={b.tool}
+                        onChange={(e) => change({ tool: e.target.value })}
+                      >
+                        {["ลูกลื่น", "เจล", "ดินสอ", "หมึกซึม"].map((t) => (
+                          <option key={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="swatches">
+                      {[
+                        "#284ca5",
+                        "#20242a",
+                        "#b23938",
+                        "#266151",
+                        "#765495",
+                      ].map((color, i) => (
+                        <button
+                          aria-label={["น้ำเงิน", "ดำ", "แดง", "เขียว", "ม่วง"][i]}
+                          key={color}
+                          style={{ background: color }}
+                          className={b.ink === color ? "chosen" : ""}
+                          onClick={() => change({ ink: color })}
+                        />
+                      ))}
+                      <input
+                        aria-label="สีอื่น"
+                        type="color"
+                        value={b.ink}
+                        onChange={(e) => change({ ink: e.target.value })}
+                      />
+                    </div>
+                    {range("ขนาด", b.fs, 10, 76, (fs) => change({ fs }))}
+                    {range("ระยะบรรทัด", b.step, 12, 150, (step) =>
+                      change({ step }),
+                    )}
+                    {range(
+                      "ความพลิ้ว",
+                      b.flow,
+                      0,
+                      100,
+                      (flow) => change({ flow }),
+                      "%",
+                    )}
+                    <details>
+                      <summary>ปรับลายเส้น</summary>
+                      {range("น้ำหนัก", b.weight, 3, 16, (weight) =>
+                        change({ weight }),
+                      )}
+                      {range(
+                        "ความทึบ",
+                        b.alpha,
+                        10,
+                        100,
+                        (alpha) => change({ alpha }),
+                        "%",
+                      )}
+                      {range("ช่องไฟ", b.tracking, -3, 20, (tracking) =>
+                        change({ tracking }),
+                      )}
+                      {range("เอียง", b.slant, -30, 30, (slant) =>
+                        change({ slant }),
+                      )}
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={b.ml}
+                          onChange={() => change({ ml: !b.ml })}
+                        />{" "}
+                        เรียนรู้รูปทรงด้วย PCA
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={b.pressure}
+                          onChange={() => change({ pressure: !b.pressure })}
+                        />{" "}
+                        ใช้แรงกดที่บันทึกไว้
+                      </label>
+                    </details>
+                    <details>
+                      <summary>ตำแหน่งและขนาดกล่อง</summary>
+                      {range("แนวนอน", Math.round(b.x), 0, p.w, (x) =>
+                        change({ x }),
+                      )}
+                      {range("แนวตั้ง", Math.round(b.y), 0, p.h, (y) =>
+                        change({ y }),
+                      )}
+                      {range("กว้าง", Math.round(b.width), 45, p.w, (width) =>
+                        change({ width }),
+                      )}
+                      {range(
+                        "หมุน",
+                        b.angle,
+                        -180,
+                        180,
+                        (angle) => change({ angle }),
+                        "°",
+                      )}
+                    </details>
+                  </>
+                )}
+              </>
+            )}
+            {tab === 1 && (
+              <>
+                <b>พื้นหลังหน้า {page + 1}</b>
+                <button
+                  className="wide active"
+                  onClick={() => source.current?.click()}
+                >
+                  <FileUp />
+                  เปิดภาพหรือ PDF เป็นสมุดใหม่
+                </button>
+                <div className="templates">
+                  {templates.map((t) => (
+                    <button
+                      key={t}
+                      className={t === p.template ? "active" : ""}
+                      onClick={() =>
+                        pagePatch({
+                          template: t,
+                          asset: undefined,
+                          rotation: 0,
+                          w: 794,
+                          h: 1123,
+                          pts: [595.28, 841.89],
+                        })
+                      }
+                    >
+                      <span data-paper={t} />
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="wide"
+                  onClick={() =>
+                    pagePatch({
+                      rotation: (p.rotation + 90) % 360,
+                      w: p.h,
+                      h: p.w,
+                      pts: [p.pts[1], p.pts[0]],
+                    })
+                  }
+                >
+                  <RotateCw />
+                  หมุนพื้นหลัง 90°
+                </button>
+                <hr />
+                <b>จัดกล่องที่เลือก</b>
+                <p>
+                  ตรวจจากเส้นแนวนอนและแถวที่มีหมึกน้อย อาจคลาดเคลื่อนหากเอกสารมีภาพหรือเงา
+                </p>
+                <button
+                  className="wide"
+                  disabled={!b}
+                  onClick={() => arrange()}
+                >
+                  <ScanLine />
+                  วางตามบรรทัด
+                </button>
+                <button
+                  className="wide"
+                  disabled={!b}
+                  onClick={() => arrange(true)}
+                >
+                  ย้ายไปพื้นที่ว่าง
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={guides}
+                    onChange={() => set({ guides: !guides })}
+                  />{" "}
+                  ดูดเข้าหาแนวเมื่อเลื่อนกล่อง
+                </label>
+                <hr />
+                <div className="strip">
+                  {d.pages.map((_, i) => (
+                    <button
+                      className={page === i ? "active" : ""}
+                      key={i}
+                      onClick={() => navigate(i)}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {tab === 2 && (
+              <>
+                <div className="row">
+                  <b>ชั้นบนสุดอยู่ด้านบน</b>
+                  {icon("เพิ่มกล่อง", () => add(), <Plus />)}
+                </div>
+                {p.boxes
+                  .map((v, i) => (
+                    <div
+                      className={"row layer " + (idx === i ? "active" : "")}
+                      key={v.id}
+                    >
+                      <button className="truncate" onClick={() => choose(i)}>
+                        {i + 1} · {v.text || "กล่องว่าง"}
+                      </button>
+                      {icon(
+                        "ซ่อนหรือแสดง",
+                        () => patch(v.id, { hidden: !v.hidden }),
+                        v.hidden ? <EyeOff /> : <Eye />,
+                      )}
+                    </div>
+                  ))
+                  .reverse()}
+                <div className="strip">
+                  <button
+                    disabled={!b || idx === p.boxes.length - 1}
+                    onClick={() => move(1)}
+                  >
+                    <ArrowUp />
+                    ขึ้น
+                  </button>
+                  <button disabled={idx <= 0} onClick={() => move(-1)}>
+                    <ArrowDown />
+                    ลง
+                  </button>
+                  <button disabled={!b} onClick={() => focusBox(idx)}>
+                    <SquarePen />
+                    แก้ไข
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+      <input
+        hidden
+        type="file"
+        ref={source}
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        onChange={(e) => {
+          let file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) {
+            open("");
+            task("กำลังเปิดไฟล์…", async () => {
+              let pages = await readFile(file, progress);
+              switchTo(
+                project(file.name.replace(/\.[^.]+$/, ""), person.id, pages),
+              );
+            });
+          }
+        }}
+      />
+      <input
+        hidden
+        type="file"
+        ref={restore}
+        accept=".json"
+        onChange={(e) => {
+          let f = e.target.files?.[0];
+          e.target.value = "";
+          if (f)
+            f.text()
+              .then((data) => newPerson(validate(JSON.parse(data))))
+              .catch(() => alert("อ่านไฟล์ลายมือไม่ได้"));
+        }}
+      />
+      <dialog ref={dialog} onCancel={() => open("")}>
+        <div className="row dialogTitle">
+          <h2>{panel}</h2>
+          {icon("ปิด", () => open(""), <X />)}
+        </div>
+        {panel === "ฝึกลายมือ" && (
+          <Training
+            profile={person}
+            text={content}
+            update={(bank) => updateProfile({ ...person, bank })}
+            finish={() => open("")}
+          />
+        )}
+        {panel === "โปรไฟล์ลายมือ" && (
+          <>
+            <p>
+              ใช้ร่วมกันได้ทุกสมุดในเบราว์เซอร์นี้ การแก้ลายมือมีผลกับทุกสมุดที่เลือกโปรไฟล์เดียวกัน
+            </p>
+            {profiles.map((q) => (
+              <div key={q.id} className="row entry">
+                <button
+                  className={q === person ? "active" : ""}
+                  onClick={() => edit({ profile: q.id })}
+                >
+                  {q.title}
+                </button>
+                <small>
+                  {Object.values(q.bank).filter((v) => v.length).length} กลุ่ม
+                </small>
+                {icon(
+                  "เปลี่ยนชื่อ",
+                  () => {
+                    let name = prompt("เปลี่ยนชื่อ", q.title)?.trim();
+                    if (name) updateProfile({ ...q, title: name });
+                  },
+                  <PenLine />,
+                )}
+              </div>
+            ))}
+            <button className="wide active" onClick={() => newPerson()}>
+              ＋ สร้างโปรไฟล์
+            </button>
+            <button className="wide" onClick={() => open("ฝึกลายมือ")}>
+              ฝึกลายมือ
+            </button>
+            <button className="wide" onClick={() => restore.current?.click()}>
+              นำเข้าลายมือจาก JSON
+            </button>
+            <button
+              className="wide"
+              onClick={() =>
+                download(
+                  new Blob([JSON.stringify(bank)], {
+                    type: "application/json",
+                  }),
+                  "muek.json",
+                )
+              }
+            >
+              สำรองลายมือที่เลือก
+            </button>
+          </>
+        )}
+        {panel === "ส่งออก" && (
+          <>
+            <p>ส่งออกเฉพาะชั้นงานที่เปิดให้เห็น PDF จะรวมข้อความและพื้นหลังเป็นภาพ</p>
+            {!!missing.length && (
+              <p>
+                มี {missing.length} กลุ่มที่ใช้ฟอนต์สำรอง เช่น{" "}
+                {missing.slice(0, 7).join(" · ")}
+              </p>
+            )}
+            <button className="wide primary" onClick={() => exportDoc(true)}>
+              PDF · ทั้งหมด {d.pages.length} หน้า
+            </button>
+            <button className="wide" onClick={() => exportDoc(false)}>
+              PNG · หน้า {page + 1}
+            </button>
+          </>
+        )}
+        {panel === "สมุดของฉัน" && (
+          <>
+            <div className="strip">
+              <button onClick={() => open("ตั้งค่า")}>ตั้งค่า</button>
+              <button onClick={createDoc} className="primary">
+                ＋ สมุดใหม่
+              </button>
+              <button onClick={() => source.current?.click()}>
+                เปิดภาพหรือ PDF
+              </button>
+            </div>
+            {all.map((q) => (
+              <div className="row entry" key={q.id}>
+                <button className="truncate" onClick={() => switchTo(q)}>
+                  {q.title || "ไม่มีชื่อ"}
+                </button>
+                <small>
+                  {q.pages.length} หน้า ·{" "}
+                  {new Date(q.updated).toLocaleDateString("th-TH")}
+                </small>
+                {icon(
+                  "ลบสมุด",
+                  async () => {
+                    if (!confirm("ลบสมุดและภาพพื้นหลังชุดนี้ถาวร?")) return;
+                    await db.transaction(
+                      "rw",
+                      db.projects,
+                      db.images,
+                      async () => {
+                        await db.projects.delete(q.id);
+                        await db.images.bulkDelete(
+                          q.pages.flatMap((v) => (v.asset ? [v.asset] : [])),
+                        );
+                      },
+                    );
+                    files();
+                  },
+                  <Trash2 />,
+                  q.id === d.id,
+                )}
+              </div>
+            ))}
+          </>
+        )}
+        {panel === "สมุดใหม่" && (
+          <>
+            <input
+              type="text"
+              placeholder="ชื่อสมุด"
+              value={title}
+              onChange={(e) => rename(e.target.value)}
+            />
+            <div className="templates">
+              {templates.map((t) => (
+                <button
+                  key={t}
+                  className={style === t ? "active" : ""}
+                  onClick={() => pick(t)}
+                >
+                  <span data-paper={t} />
+                  {t}
+                </button>
+              ))}
+            </div>
+            <button
+              className="primary wide"
+              onClick={() => {
+                switchTo(
+                  project(title.trim() || "สมุดใหม่", person.id, [sheet(style)]),
+                );
+                focusBox(0);
+              }}
+            >
+              สร้างสมุด
+            </button>
+          </>
+        )}
+        {panel === "ตั้งค่า" && (
+          <>
+            <button className="wide" onClick={() => open("โปรไฟล์ลายมือ")}>
+              จัดการและสำรองลายมือ
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={guides}
+                onChange={() => set({ guides: !guides })}
+              />{" "}
+              ดูดเข้าหาแนว
+            </label>
+            <a href="/muek-source.zip" download className="link">
+              ดาวน์โหลดซอร์สโค้ด (.zip)
+            </a>
+            <p>
+              เอกสารและลายมือเก็บใน IndexedDB บนเบราว์เซอร์นี้
+              การล้างข้อมูลเว็บหรือปิดโหมดส่วนตัวอาจลบงาน
+              ควรสำรองลายมือและส่งออกงานก่อนย้ายเครื่อง
+            </p>
+            <p>
+              ลากกรอบเพื่อย้าย ดึงจุดด้านข้างเพื่อปรับความกว้าง หรือใช้ลูกศรเพื่อขยับทีละหน่วย กด
+              Shift ร่วมด้วยเพื่อขยับทีละ 10 หน่วย
+            </p>
+          </>
+        )}
+      </dialog>
+      {err && (
+        <button role="alert" className="error" onClick={() => warn("")}>
+          {err} ×
+        </button>
+      )}
+      {busy && (
+        <div className="wait" role="status">
+          {busy}
+        </div>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,35 @@
+{
+  "name": "muek",
+  "private": true,
+  "version": "4.0.0",
+  "scripts": {
+    "build": "node vendor.cjs && next build apps/web --webpack && node publish.cjs",
+    "test": "node tests/shape.cjs && vitest run",
+    "start": "python3 -m http.server 8080 -d dist",
+    "dev:web": "node vendor.cjs && next dev apps/web"
+  },
+  "dependencies": {
+    "@fontsource/mali": "5.3.1",
+    "@tailwindcss/postcss": "4",
+    "dexie": "4",
+    "jspdf": "4.2.1",
+    "konva": "10",
+    "lucide-react": "latest",
+    "next": "16",
+    "pdfjs-dist": "4.10.38",
+    "react": "19",
+    "react-dom": "19",
+    "react-konva": "19",
+    "tailwindcss": "4",
+    "zustand": "5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1",
+    "@types/node": "22",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "prettier": "3",
+    "typescript": "5",
+    "vitest": "4"
+  }
+}
