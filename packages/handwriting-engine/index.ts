@@ -1,3 +1,5 @@
+import { hands, written } from "./hands";
+export { hands };
 import { split, tokens } from "../thai-processing";
 const Shape = require("./shape.cjs");
 export type Point = number[];
@@ -97,6 +99,7 @@ export function pen(
   });
 }
 export const recommended = [
+  ...hands,
   "Playpen Sans Thai",
   "Kodchasan",
   "Charmonman",
@@ -135,7 +138,8 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
     fs = b.fs,
     f = b.flow / 100,
     rand = random(b.seed);
-  const font = `${fs}px "${b.font || "Mali"}", Mali, sans-serif`;
+  const style = hands.findIndex((name) => name === b.font);
+  const font = `${fs}px "${style >= 0 ? "Mali" : b.font || "Mali"}", Mali, sans-serif`;
   c.font = font;
   let x = 5,
     y = fs * 1.15,
@@ -163,6 +167,8 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
         source: Sample | undefined,
         l = 0,
         w = c.measureText(g).width;
+      const custom = style >= 0 ? written(g, style, rand, f) : undefined;
+      if (custom) p = source = custom.paths;
       if (set?.length) {
         const i = sampleIndex(set.length, last.get(g), rand());
         last.set(g, i);
@@ -171,6 +177,8 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
         let m = b.ml && model(set);
         if (f && m && m.ids.includes(i))
           p = m.generate(i, random(Math.floor(rand() * 2e9)), f);
+      }
+      if (p) {
         let r = -Infinity;
         l = Infinity;
         for (const path of p!)
@@ -181,7 +189,7 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
         w = ((r - l + 21) * fs) / 180;
       }
       w = Math.max(1, w * (1 + rand() * 0.08 * f + drift * 0.045) + b.tracking);
-      return { g, p, l, source, w, drift };
+      return { g, p, l, source, w, drift, weight: custom?.weight ?? 1 };
     });
     if (x > 5 && x + run.reduce((s, t) => s + t.w, 0) > b.width - 4) newline();
     for (let t of run) {
@@ -202,13 +210,19 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
   let gaussian = () => (rand() + rand() + rand()) * 0.63;
   for (let t of items) {
     c.save();
-    c.translate(t.x, t.y + fs * (t.drift * 0.05 + gaussian() * 0.07 * f));
-    c.rotate(gaussian() * 0.06 * f);
+    c.translate(
+      t.x,
+      t.y +
+        fs *
+          (t.drift * 0.05 +
+            gaussian() * (style === 0 || style === 1 ? 0.116 : 0.07) * f),
+    );
+    c.rotate(gaussian() * (style === 0 || style === 1 ? 0.105 : 0.06) * f);
     c.transform(
       1 + gaussian() * 0.08 * f,
       0,
       -b.slant / 100 + t.drift * 0.085 + gaussian() * 0.05 * f,
-      1 + gaussian() * 0.075 * f,
+      1 + gaussian() * (style === 0 || style === 1 ? 0.15 : 0.075) * f,
       0,
       0,
     );
@@ -218,7 +232,7 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
     );
     if (t.p) {
       c.scale(fs / 180, fs / 180);
-      let bend = gaussian() * 9 * f;
+      let bend = gaussian() * (style >= 0 ? 4 : 9) * f;
       pen(
         c,
         t.p.map((path: Point[]) =>
@@ -228,6 +242,7 @@ export function raster(b: Box, bank: Bank, available = Infinity) {
           ]),
         ),
         b.weight *
+          t.weight *
           (b.tool === "เจล"
             ? 1.3
             : b.tool === "หมึกซึม"

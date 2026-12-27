@@ -53,6 +53,7 @@ import {
 } from "../../../packages/document-editor";
 import {
   raster,
+  hands,
   recommended,
   validate,
   type Box,
@@ -66,6 +67,33 @@ const set = ui.setState;
 const templates = ["บรรทัด", "ตาราง", "จุด", "เปล่า"];
 const welcome =
   "ถึงตัวฉันในวันข้างหน้า\n\nวันนี้อาจจะเหนื่อยหน่อยนะ\nแต่ค่อย ๆ เดินไปทีละก้าวก็ได้\nเก่งมากแล้วที่มาไกลขนาดนี้\n\nอย่าลืมยิ้มให้ตัวเองบ่อย ๆ :)\n\nจากฉันในวันนี้";
+function InkSample({ font }: { font: NonNullable<Box["font"]> }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const dest = ref.current;
+    if (!dest) return;
+    const { canvas } = raster(
+      { ...box("วันดี ๆ"), width: 112, fs: 25, font, seed: 137, flow: 82 },
+      {},
+    );
+    dest.width = canvas.width;
+    dest.height = canvas.height;
+    dest.getContext("2d")?.drawImage(canvas, 0, 0);
+  }, [font]);
+  return (
+    <canvas
+      aria-hidden="true"
+      ref={ref}
+      style={{
+        display: "block",
+        width: "100%",
+        maxWidth: 112,
+        margin: "auto",
+        height: "auto",
+      }}
+    />
+  );
+}
 function range(
   label: string,
   v: number,
@@ -159,6 +187,7 @@ export default function Studio() {
       ]);
       await Promise.all(
         recommended.map(async (family) => {
+          if (hands.some((name) => name === family)) return;
           try {
             await document.fonts.load(`32px "${family}"`, "กี่น้ำ Hello");
           } catch {
@@ -682,7 +711,11 @@ export default function Studio() {
                           aria-pressed={b.font === font}
                           onClick={() => change({ font })}
                         >
-                          <span style={{ fontFamily: font }}>วันดี ๆ</span>
+                          {hands.some((name) => name === font) ? (
+                            <InkSample font={font} />
+                          ) : (
+                            <span style={{ fontFamily: font }}>วันดี ๆ</span>
+                          )}
                           <small>
                             {font}
                             {b.font === font && <Check />}
