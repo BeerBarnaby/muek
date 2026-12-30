@@ -1351,6 +1351,9 @@ export default function Studio() {
             <button className="wide" onClick={() => open("ฝึกลายมือ")}>
               ฝึกลายมือ
             </button>
+            <p>
+              นำเข้าเฉพาะลายมือของคุณหรือที่ได้รับอนุญาต ไฟล์สำรอง JSON เก็บเส้นปากกาสำหรับใช้ในหมึก
+            </p>
             <button className="wide" onClick={() => restore.current?.click()}>
               นำเข้าลายมือจาก JSON
             </button>
@@ -1372,6 +1375,9 @@ export default function Studio() {
         {panel === "ส่งออก" && (
           <>
             <p>ส่งออกเฉพาะชั้นงานที่เปิดให้เห็น PDF จะรวมข้อความและพื้นหลังเป็นภาพ</p>
+            <a href="/font-licenses.html" target="_blank" rel="noopener" style={{ color: "#2546a0", textDecoration: "underline" }}>
+              สิทธิ์การใช้ฟอนต์ในเอกสาร
+            </a>
             {!!fallback.length && (
               <p>
                 มี {fallback.length} กลุ่มที่ใช้ฟอนต์สำรอง เช่น{" "}
