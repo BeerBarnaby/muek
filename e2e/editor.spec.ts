@@ -1,3 +1,4 @@
+import { hands } from "../packages/handwriting-engine/hands";
 import { test, expect } from "@playwright/test";
 test("edit, duplicate, undo, reload and export", async ({ page }) => {
   await page.goto("/");
@@ -33,13 +34,14 @@ test("Thai presets persist and change both exported formats", async ({
   await page
     .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
     .click();
-  await page.locator("textarea").fill("วันนี้มีความสุข กี่ น้ำ 123");
+  await page.locator("textarea").fill("วันนี้มีความสุข กี่ น้ำ 123 trypsinogen!?");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   const png = new Set<string>(),
     pdf = new Set<string>();
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const families = [
+    ...hands,
     "Playpen Sans Thai",
     "Kodchasan",
     "Charmonman",
@@ -52,12 +54,16 @@ test("Thai presets persist and change both exported formats", async ({
   ];
   for (const family of families) {
     await click(family);
-    expect(
-      await page.evaluate(async (name) => {
-        const loaded = await document.fonts.load(`24px "${name}"`, "กี่ น้ำ 123");
-        return loaded.length;
-      }, family),
-    ).toBeGreaterThanOrEqual(2);
+    if (!hands.some((name) => name === family))
+      expect(
+        await page.evaluate(async (name) => {
+          const loaded = await document.fonts.load(
+            `24px "${name}"`,
+            "กี่ น้ำ 123 trypsinogen!?",
+          );
+          return loaded.length;
+        }, family),
+      ).toBeGreaterThanOrEqual(2);
     await expect(
       page.getByRole("button", { name: family, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
