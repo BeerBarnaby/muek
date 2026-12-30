@@ -90,3 +90,24 @@ test("import PNG + PDF + PNG in sequence and append multiple images", async ({
   await button("เปิด first").click();
   await expect(button("หน้า 1 / 6")).toBeVisible();
 });
+
+test("drag into a folder and back to root", async ({ page }) => {
+  await page.goto("/");
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  await btn("สร้างโฟลเดอร์").click();
+  await page.getByLabel("ชื่อโฟลเดอร์").fill("เรียน");
+  await btn("บันทึก").click();
+  const book = btn("เปิด บันทึกถึงตัวเอง"),
+    dir = page.locator(".folderOpen");
+  await expect(dir).toBeVisible();
+  await book.dragTo(dir);
+  await expect(dir).toContainText("1 เล่ม");
+  await expect(book).toHaveCount(0);
+  await dir.click();
+  await book.dragTo(btn("สมุดของฉัน"));
+  await expect(book).toHaveCount(0);
+  await btn("สมุดของฉัน").click();
+  await expect(dir).toContainText("0 เล่ม");
+  await page.reload();
+  await expect(book).toBeVisible();
+});

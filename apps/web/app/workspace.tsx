@@ -133,6 +133,7 @@ export default function Workspace({
     else if (!draft) modal.current?.close();
   }, [draft]);
   function enter(id: string) {
+    announce("");
     select(id);
     search("");
   }
@@ -198,11 +199,167 @@ export default function Workspace({
       lock(false);
     }
   }
+  const [notice, announce] = useState("");
+  const cancelDrag = useRef<(() => void) | null>(null);
+  const blockClick = useRef(0);
+  useEffect(() => () => cancelDrag.current?.(), []);
+  async function moveBook(q: Project, to: string) {
+    if ((q.folder || "") === to || pending) return;
+    lock(true);
+    report("");
+    try {
+      await db.transaction("rw", db.projects, db.folders, async () => {
+        if (to && !(await db.folders.get(to))) throw Error();
+        if (
+          !(await db.projects.update(q.id, { folder: to, updated: Date.now() }))
+        )
+          throw Error();
+      });
+      await refresh();
+      announce(
+        "ย้าย " +
+          q.title +
+          " ไปที่ " +
+          (dirs.find((d) => d.id === to)?.name || "สมุดของฉัน") +
+          " แล้ว",
+      );
+    } catch {
+      report("ย้ายสมุดไม่ได้ กรุณาลองอีกครั้ง");
+    } finally {
+      lock(false);
+    }
+  }
+  function startDrag(e: React.PointerEvent<HTMLButtonElement>, q: Project) {
+    if (pending || e.button !== 0 || !e.isPrimary || cancelDrag.current) return;
+    blockClick.current = 0;
+    const touch = e.pointerType !== "mouse",
+      origin = e.currentTarget;
+    const shelf = origin.closest<HTMLElement>(".workspace")!;
+    let x = e.clientX,
+      y = e.clientY,
+      ghost: HTMLElement | undefined,
+      target: HTMLElement | null = null,
+      frame = 0;
+    const controller = new AbortController();
+    const options = { signal: controller.signal, passive: false };
+    function draw() {
+      if (!ghost) return;
+      ghost.style.transform =
+        "translate(" + x + "px," + y + "px) translate(-50%,-115%)";
+      const next =
+        document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]") ||
+        null;
+      if (next !== target) {
+        target?.classList.remove("dropHere");
+        target = next;
+        target?.classList.add("dropHere");
+      }
+      const r = shelf.getBoundingClientRect();
+      if (y < r.top + 55) shelf.scrollTop -= 12;
+      if (y > r.bottom - 55) shelf.scrollTop += 12;
+      frame = requestAnimationFrame(draw);
+    }
+    function begin() {
+      ghost = document.createElement("div");
+      ghost.className = "bookGhost";
+      ghost.textContent = q.title || "ไม่มีชื่อ";
+      document.body.appendChild(ghost);
+      origin.classList.add("moving");
+      shelf.classList.add("dragActive");
+      draw();
+    }
+    const timer = touch ? window.setTimeout(begin, 320) : 0;
+    function cancel() {
+      controller.abort();
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      if (ghost) blockClick.current = Date.now() + 500;
+      ghost?.remove();
+      target?.classList.remove("dropHere");
+      origin.classList.remove("moving");
+      shelf.classList.remove("dragActive");
+      cancelDrag.current = null;
+    }
+    cancelDrag.current = cancel;
+    function move(a: number, b: number) {
+      x = a;
+      y = b;
+      if (!ghost && Math.hypot(x - e.clientX, y - e.clientY) > 7) {
+        if (touch) cancel();
+        else begin();
+      }
+    }
+    function end(a: number, b: number) {
+      const to = ghost
+        ? document.elementFromPoint(a, b)?.closest<HTMLElement>("[data-drop]")
+            ?.dataset.drop
+        : undefined;
+      cancel();
+      if (to !== undefined) void moveBook(q, to);
+    }
+    if (touch && e.pointerType === "touch") {
+      window.addEventListener(
+        "touchstart",
+        (ev) => {
+          if (ev.touches.length > 1) cancel();
+        },
+        options,
+      );
+      window.addEventListener(
+        "touchmove",
+        (ev) => {
+          if (ghost && ev.cancelable) ev.preventDefault();
+          move(ev.touches[0].clientX, ev.touches[0].clientY);
+        },
+        options,
+      );
+      window.addEventListener(
+        "touchend",
+        (ev) => {
+          if (ghost && ev.cancelable) ev.preventDefault();
+          end(ev.changedTouches[0].clientX, ev.changedTouches[0].clientY);
+        },
+        options,
+      );
+      window.addEventListener("touchcancel", cancel, options);
+    } else {
+      window.addEventListener(
+        "pointermove",
+        (ev) => {
+          if (ev.pointerId === e.pointerId) move(ev.clientX, ev.clientY);
+        },
+        options,
+      );
+      window.addEventListener(
+        "pointerup",
+        (ev) => {
+          if (ev.pointerId === e.pointerId) end(ev.clientX, ev.clientY);
+        },
+        options,
+      );
+      window.addEventListener("pointercancel", cancel, options);
+    }
+    window.addEventListener("blur", cancel, options);
+    window.addEventListener(
+      "keydown",
+      (ev) => {
+        if (ev.key === "Escape") cancel();
+      },
+      options,
+    );
+  }
   const match = (s: string) =>
     s.toLowerCase().includes(query.trim().toLowerCase());
   const shown = books.filter(
-    (q) => (!folder || q.folder === folder) && match(q.title || "ไม่มีชื่อ"),
+    (q) =>
+      ((q.folder || "") === folder || (!folder && !!query.trim())) &&
+      match(q.title || "ไม่มีชื่อ"),
   );
+  const folders = folder
+    ? []
+    : dirs
+        .filter((d) => match(d.name))
+        .sort((a, b) => a.name.localeCompare(b.name, "th"));
   if (az) shown.sort((a, b) => a.title.localeCompare(b.title, "th"));
   function folderForm(dir?: Folder) {
     manage({
@@ -251,7 +408,9 @@ export default function Workspace({
           <div className="shelfTitle">
             {folder && (
               <>
-                <button onClick={() => enter("")}>สมุดของฉัน</button>
+                <button data-drop="" onClick={() => enter("")}>
+                  สมุดของฉัน
+                </button>
                 <ChevronRight />
               </>
             )}
@@ -277,75 +436,60 @@ export default function Workspace({
             </button>
           </div>
         </div>
-        {!folder && (
-          <>
-            <div className="shelfRow">
-              <h2>โฟลเดอร์</h2>
-              <button onClick={() => folderForm()}>
-                <FolderPlus />
-                สร้างโฟลเดอร์
-              </button>
-            </div>
-            <div className="folderGrid">
-              {dirs
-                .filter((dir) => match(dir.name))
-                .map((dir) => (
-                  <div className="folderTile" key={dir.id}>
-                    <button
-                      className="folderOpen"
-                      onClick={() => enter(dir.id)}
-                    >
-                      <span
-                        className="tabFolder"
-                        style={{ color: dir.color }}
-                      />
-                      <span>
-                        <b>{dir.name}</b>
-                        <small>
-                          {books.filter((q) => q.folder === dir.id).length} เล่ม
-                        </small>
-                      </span>
-                    </button>
-                    <button
-                      className="icon"
-                      aria-label={"จัดการโฟลเดอร์ " + dir.name}
-                      onClick={() => folderForm(dir)}
-                    >
-                      <Ellipsis />
-                    </button>
-                  </div>
-                ))}
-              {!dirs.length && (
-                <button className="firstFolder" onClick={() => folderForm()}>
-                  <span className="tabFolder" style={{ color: colors[0] }} />
-                  <span>
-                    จัดสมุดเป็นหมวดหมู่<small>ตั้งชื่อและเลือกสีโฟลเดอร์ได้</small>
-                  </span>
-                  <Plus />
-                </button>
-              )}
-            </div>
-          </>
-        )}
         <div className="shelfRow">
+          {!folder && (
+            <button onClick={() => folderForm()}>
+              <FolderPlus />
+              สร้างโฟลเดอร์
+            </button>
+          )}
           <h2>
-            {query ? "ผลการค้นหา" : folder ? "สมุดในโฟลเดอร์" : "สมุดทั้งหมด"}{" "}
-            <small>{shown.length}</small>
+            {query ? "ผลการค้นหา" : folder ? "สมุดในโฟลเดอร์" : "รายการ"}{" "}
+            <small>{shown.length + folders.length}</small>
           </h2>
           <button onClick={() => sort(!az)}>
             {az ? <ArrowDownAZ /> : <Clock3 />}
             {az ? "ชื่อ ก–ฮ" : "แก้ไขล่าสุด"}
           </button>
         </div>
+        <div className="moveHint" role="status">
+          {notice ||
+            (folder
+              ? "ลากสมุดไปที่ “สมุดของฉัน” เพื่อย้ายออก"
+              : "ลากสมุดเข้าโฟลเดอร์ได้ บนมือถือให้แตะค้างแล้วลาก")}
+        </div>
+        {folder && (
+          <button className="returnDrop" data-drop="" onClick={() => enter("")}>
+            ↑ สมุดของฉัน
+          </button>
+        )}
         <div className="bookGrid">
-          {!query && (
-            <button className="blankBook" onClick={newBook}>
-              <span>
-                <Plus />
-              </span>
-              สร้างสมุดใหม่
-            </button>
-          )}
+          {folders.map((dir) => (
+            <div className="bookCard" data-drop={dir.id} key={dir.id}>
+              <button
+                className="folderOpen coverButton"
+                onClick={() => enter(dir.id)}
+              >
+                <span
+                  className="coverScene"
+                  style={{ background: dir.color + "14" }}
+                >
+                  <span className="tabFolder" style={{ color: dir.color }} />
+                </span>
+                <b>{dir.name}</b>
+                <small>
+                  {books.filter((q) => q.folder === dir.id).length} เล่ม
+                </small>
+              </button>
+              <button
+                className="icon bookMenu"
+                aria-label={"จัดการโฟลเดอร์ " + dir.name}
+                onClick={() => folderForm(dir)}
+              >
+                <Ellipsis />
+              </button>
+            </div>
+          ))}
           {shown.map((q) => {
             const dir = dirs.find((v) => v.id === q.folder),
               title = q.title || "ไม่มีชื่อ";
@@ -355,7 +499,13 @@ export default function Workspace({
                 <button
                   className="coverButton"
                   aria-label={"เปิด " + title}
-                  onClick={() => openBook(q)}
+                  onPointerDown={(e) => startDrag(e, q)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onDragStart={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    if (!e.detail || Date.now() > blockClick.current)
+                      openBook(q);
+                  }}
                 >
                   <span
                     className="coverScene"
@@ -397,7 +547,9 @@ export default function Workspace({
             );
           })}
         </div>
-        {!shown.length && query && <p>ไม่พบสมุดที่ตรงกับคำค้น</p>}
+        {!shown.length && !folders.length && query && (
+          <p>ไม่พบรายการที่ตรงกับคำค้น</p>
+        )}
         <p className="shelfNote">
           <FileImage />
           เลือกรูปหรือ PDF หลายไฟล์เพื่อต่อหน้าในสมุดเดียวกัน

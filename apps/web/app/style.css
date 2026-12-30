@@ -1356,3 +1356,15 @@ h2 {
     font-size: 13px;
   }
 }
+.workspace .bookGrid .folderOpen {display:block;padding:0;width:100%;min-width:0}
+.bookGrid .tabFolder {width:64%;height:auto;aspect-ratio:1.42;border-radius:9px}
+.bookGrid .tabFolder:before {top:-12%;height:28%}
+.bookGrid .tabFolder:after {top:12%;border-radius:9px}
+.workspace .coverButton {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.workspace .coverButton:not(.folderOpen){cursor:grab}
+.workspace .moving {opacity:.42}
+.moveHint {font-size:13px;color:#516888;margin-bottom:14px}
+.workspace .returnDrop {display:none}
+.workspace.dragActive .returnDrop {display:flex;position:fixed;top:8px;left:50%;transform:translateX(-50%);background:white;box-shadow:0 3px 14px #1a396833;border:2px dashed #3767bb;color:#2658b3;padding:12px 24px;white-space:nowrap;z-index:99}
+.workspace .dropHere {outline:3px solid #2564df;background:#d7e7ff!important;border-radius:14px}
+.bookGhost {pointer-events:none;position:fixed;top:0;left:0;z-index:2000;background:#1d4b93;color:white;padding:10px 16px;border-radius:12px;box-shadow:0 6px 22px #15396940;max-width:55vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
