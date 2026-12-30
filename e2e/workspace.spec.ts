@@ -13,6 +13,8 @@ test("organize, recolor and remove a folder without deleting books", async ({
   await btn("จัดการสมุด บันทึกถึงตัวเอง").click();
   await page.getByLabel("ย้ายไปที่").selectOption({ label: "เรียน" });
   await btn("บันทึก").click();
+  await expect(page.locator(".folderOpen")).toContainText("1 เล่ม");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await page.locator(".folderOpen").click();
   await expect(btn("เปิด บันทึกถึงตัวเอง")).toBeVisible();
