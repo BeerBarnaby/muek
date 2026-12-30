@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   pen,
+  validate,
   model,
   type Sample,
   type Point,
@@ -10,7 +11,16 @@ import {
 import { unique } from "../thai-processing";
 import { box, type Profile, download } from "../document-editor";
 import { Undo2, Trash2, Check, Download } from "lucide-react";
-const sets = ["ในงานนี้", "ยังขาด", "ก–ฮ", "เลขและสัญลักษณ์", "A–Z", "ในคลัง"];
+const sets = [
+  "ในงานนี้",
+  "ยังขาด",
+  "ก–ฮ",
+  "เลขและสัญลักษณ์",
+  "A–Z",
+  "ในคลัง",
+  "สระไทย",
+  "ชุดของฉัน",
+];
 export default function Training({
   profile,
   text,
@@ -22,6 +32,9 @@ export default function Training({
   update: (bank: Bank) => void;
   finish: () => void;
 }) {
+  const [guide, showGuide] = useState(false);
+  const [practice, setPractice] = useState("");
+  const [custom, setCustom] = useState<string[]>([]);
   const lib = profile.bank;
   const wanted = unique(text),
     missing = wanted.filter((k) => !lib[k]?.length);
@@ -40,6 +53,8 @@ export default function Training({
     unique("0123456789๐๑๒๓๔๕๖๗๘๙.,!?()/-ๆฯ"),
     unique("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"),
     Object.keys(lib).filter((k) => lib[k]?.length),
+    unique("ะาำเแโใไๅฤฦ"),
+    custom,
   ];
   const bank = lib[key] || [];
   function paint() {
@@ -50,7 +65,7 @@ export default function Training({
     c.fillStyle = "#e0dfdc";
     c.font = "180px Mali,sans-serif";
     c.textAlign = "center";
-    c.fillText(key, 360, 300);
+    if (guide) c.fillText(key, 360, 300);
     c.strokeStyle = c.fillStyle = "#2546a0";
     pen(c, paths.current, 8);
     change(!!paths.current.length);
@@ -73,7 +88,7 @@ export default function Training({
       c = preview.current!.getContext("2d")!;
     c.clearRect(0, 0, 680, 82);
     c.drawImage(a.canvas, 0, 0, 680, a.h);
-  }, [lib, key]);
+  }, [lib, key, guide]);
   function point(e: PointerEvent): Point {
     let r = pad.current!.getBoundingClientRect();
     return [
@@ -87,6 +102,22 @@ export default function Training({
   }
   function keep(next: boolean) {
     let clone = { ...lib, [key]: [...bank, paths.current] };
+    if (active.current !== null) return;
+    if (
+      !paths.current.some((line) =>
+        line.some(([x, y]) => Math.hypot(x - line[0][0], y - line[0][1]) >= 4),
+      ) &&
+      !/[.·]/u.test(key)
+    ) {
+      msg("เส้นสั้นเกินไป ลองลากปากกาอีกครั้ง");
+      return;
+    }
+    try {
+      validate({ [key]: clone[key] });
+    } catch {
+      msg("ตัวอย่างเกินขอบเขตหรือมีเส้นมากเกินไป ลองเขียนใหม่");
+      return;
+    }
     update(clone);
     reset();
     let list = lists[group],
@@ -122,6 +153,42 @@ export default function Training({
           </button>
         ))}
       </div>
+      {group === 7 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const glyphs = unique(practice).filter(
+              (g) => g.length < 64 && !/^[\p{C}\p{M}]+$/u.test(g),
+            );
+            if (!glyphs.length) {
+              msg("พิมพ์คำที่ต้องการฝึกก่อน");
+              return;
+            }
+            if (dirty && !confirm("ทิ้งเส้นที่ยังไม่ได้เก็บ?")) return;
+            reset();
+            setCustom(glyphs);
+            setKey(glyphs.find((g) => !lib[g]?.length) || glyphs[0]);
+            msg("");
+          }}
+          className="row"
+        >
+          <input
+            style={{ minWidth: 0, flex: 1 }}
+            aria-label="คำที่อยากฝึก"
+            placeholder="เช่น กี่โมง Hello"
+            maxLength={180}
+            value={practice}
+            onChange={(e) => setPractice(e.target.value)}
+          />
+          <button disabled={!practice.trim()}>เริ่มฝึก</button>
+        </form>
+      )}
+      {lists[group].length > 0 && (
+        <small>
+          เก็บแล้ว {lists[group].filter((g) => lib[g]?.length).length} /{" "}
+          {lists[group].length} ในชุดนี้
+        </small>
+      )}
       <div className="glyphs">
         {lists[group].map((k) => (
           <button
@@ -147,16 +214,40 @@ export default function Training({
         </small>
       </div>
       <p>
-        เขียนตามขนาดตัวจางบนเส้นฟ้า เก็บครั้งเดียวใช้ซ้ำได้ ถ้าต้องการให้โมเดลเรียนรู้
-        ให้เขียนต่างกัน 3 แบบขึ้นไป โดยยกปากกาและลากเส้นตามลำดับเดิม
+        เขียน “{key}” ด้วยลายมือตัวเองบนเส้นฟ้า เก็บครั้งเดียวใช้ซ้ำได้ ถ้าอยากให้เส้นหลากหลาย
+        ลองเขียน 3–6 แบบโดยลากเส้นและยกปากกาตามลำดับเดิม
       </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={guide}
+          onChange={(e) => showGuide(e.target.checked)}
+        />{" "}
+        แสดงตัวจางเพื่อเทียบขนาด
+      </label>
+      <small style={{ display: "block" }}>
+        บันทึกเฉพาะเส้นปากกา ตัวที่ยังขาดใช้ฟอนต์สำรอง ·{" "}
+        <a
+          style={{ color: "#2546a0", textDecoration: "underline" }}
+          href="/font-licenses.html"
+          target="_blank"
+          rel="noopener"
+        >
+          สิทธิ์การใช้ฟอนต์
+        </a>
+      </small>
       <canvas
         className="pad"
         ref={pad}
         width={720}
         height={460}
         onPointerDown={(e) => {
-          if (active.current !== null) return;
+          if (active.current !== null || e.button !== 0) return;
+          if (bank.length >= 6) {
+            msg("ครบ 6 แบบแล้ว ลบตัวอย่างก่อนเพิ่มใหม่");
+            return;
+          }
+          msg("");
           active.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
           paths.current.push([point(e.nativeEvent)]);
@@ -168,6 +259,13 @@ export default function Training({
           for (let ev of events.length ? events : [e.nativeEvent])
             paths.current.at(-1)!.push(point(ev));
           paint();
+        }}
+        onPointerCancel={(e) => {
+          if (active.current === e.pointerId) {
+            active.current = null;
+            paths.current.pop();
+            paint();
+          }
         }}
         onLostPointerCapture={(e) => {
           if (active.current === e.pointerId) active.current = null;
@@ -243,7 +341,13 @@ export default function Training({
           <Download />
           สำรองลายมือ
         </button>
-        <button onClick={finish}>เสร็จแล้ว</button>
+        <button
+          onClick={() => {
+            if (!dirty || confirm("ทิ้งเส้นที่ยังไม่ได้เก็บ?")) finish();
+          }}
+        >
+          เสร็จแล้ว
+        </button>
       </div>
     </div>
   );
