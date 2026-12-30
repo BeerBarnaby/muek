@@ -111,6 +111,7 @@ export const recommended = [
   "Mali",
 ] as const;
 export type Box = {
+  photo?: { data: Blob; ratio: number; name: string };
   font?: (typeof recommended)[number];
   id: string;
   text: string;

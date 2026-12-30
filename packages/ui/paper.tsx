@@ -14,6 +14,24 @@ type Props = {
   pan: boolean;
   got: (b: Back) => void;
 };
+function LayerImage({
+  photo,
+  ...props
+}: React.ComponentProps<typeof KImage> & { photo?: Box["photo"] }) {
+  const [picture, display] = useState<HTMLImageElement>();
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo.data);
+    const img = new Image();
+    img.onload = () => display(img);
+    img.src = url;
+    return () => {
+      img.onload = null;
+      URL.revokeObjectURL(url);
+    };
+  }, [photo]);
+  return <KImage {...props} image={photo ? picture : props.image} />;
+}
 export function Paper({
   p,
   bank,
@@ -64,7 +82,12 @@ export function Paper({
     Math.min((width - (width < 500 ? 26 : 90)) / p.w, 1.05) * zoom,
   );
   const images = useMemo(
-    () => p.boxes.map((b) => raster(b, bank)),
+    () =>
+      p.boxes.map((b) =>
+        b.photo
+          ? { canvas: undefined, h: b.width * b.photo.ratio, tooWide: false }
+          : raster(b, bank),
+      ),
     [p.boxes, bank],
   );
   useLayoutEffect(() => {
@@ -76,7 +99,9 @@ export function Paper({
   }, [idx, p, scale, pan, images, bg]);
   const bad = p.boxes.some(
     (b, i) =>
-      !b.hidden && b.text && (images[i].tooWide || clipped(p, b, images[i].h)),
+      !b.hidden &&
+      (b.text || b.photo) &&
+      (images[i].tooWide || clipped(p, b, images[i].h)),
   );
   return (
     <div
@@ -98,7 +123,7 @@ export function Paper({
       }}
     >
       {error && <div role="alert">{error}</div>}
-      {bad && <div className="warning">ข้อความล้นหน้า ลองย้ายกล่องหรือปรับขนาด</div>}
+      {bad && <div className="warning">มีชิ้นงานล้นหน้า ลองย้ายหรือย่อขนาด</div>}
       <div
         className="sheet"
         style={{
@@ -123,7 +148,8 @@ export function Paper({
             )}
             {p.boxes.map((b, i) =>
               b.hidden ? null : (
-                <KImage
+                <LayerImage
+                  photo={b.photo}
                   key={b.id}
                   name={i === idx ? "selected" : ""}
                   image={images[i].canvas}
@@ -136,7 +162,7 @@ export function Paper({
                   draggable
                   onPointerDown={() => choose(i)}
                   onDragMove={(e) => {
-                    if (!guides || !bg || b.angle) return;
+                    if (b.photo || !guides || !bg || b.angle) return;
                     const node = e.target,
                       baseline = node.y() + b.fs * 1.15,
                       y = snap(baseline, bg.lines, 7 / scale);
@@ -165,7 +191,13 @@ export function Paper({
                     let u = {
                       x: n.x(),
                       y: n.y(),
-                      width: Math.min(p.w, Math.max(45, b.width * n.scaleX())),
+                      width: b.photo
+                        ? Math.min(
+                            p.w,
+                            p.h / b.photo.ratio,
+                            Math.max(12, b.width * n.scaleX()),
+                          )
+                        : Math.min(p.w, Math.max(45, b.width * n.scaleX())),
                       angle: Math.round(n.rotation()),
                     };
                     n.scale({ x: 1, y: 1 });
@@ -184,7 +216,12 @@ export function Paper({
             )}
             <Transformer
               ref={tr}
-              enabledAnchors={["middle-left", "middle-right"]}
+              enabledAnchors={
+                p.boxes[idx]?.photo
+                  ? ["top-left", "top-right", "bottom-left", "bottom-right"]
+                  : ["middle-left", "middle-right"]
+              }
+              keepRatio={!!p.boxes[idx]?.photo}
               flipEnabled={false}
               rotateAnchorOffset={24}
               anchorSize={11}

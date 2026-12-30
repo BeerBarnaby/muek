@@ -6,6 +6,7 @@ import {
   Undo2,
   Redo2,
   Plus,
+  ImagePlus,
   FileUp,
   FolderOpen,
   PenLine,
@@ -45,6 +46,7 @@ import {
   blob,
   flatten,
   readFile,
+  photoBox,
   pdfExport,
   download,
   type Project,
@@ -158,9 +160,18 @@ export default function Studio() {
     [bg, got] = useState<Awaited<ReturnType<typeof background>>>(),
     [title, rename] = useState(""),
     [style, pick] = useState(templates[0]);
-  const history = useRef<Project[]>([]),
-    future = useRef<Project[]>([]),
+  type Snapshot = { doc: Project; page: number; idx: number };
+  const [deleted, notice] = useState<{ label: string } | null>(null);
+  useEffect(() => {
+    if (!deleted) return;
+    const id = setTimeout(() => notice(null), 5000);
+    return () => clearTimeout(id);
+  }, [deleted]);
+  const history = useRef<Snapshot[]>([]),
+    future = useRef<Snapshot[]>([]),
     dialog = useRef<HTMLDialogElement>(null),
+    photoInput = useRef<HTMLInputElement>(null),
+    appendInput = useRef<HTMLInputElement>(null),
     source = useRef<HTMLInputElement>(null),
     restore = useRef<HTMLInputElement>(null),
     text = useRef<HTMLTextAreaElement>(null),
@@ -234,6 +245,7 @@ export default function Studio() {
       });
   }
   function switchTo(d: Project) {
+    notice(null);
     history.current = [];
     future.current = [];
     go(0);
@@ -254,11 +266,13 @@ export default function Studio() {
     if (!doc) return;
     let src = forward ? future : history,
       dst = forward ? history : future,
-      d = src.current.pop();
-    if (!d) return;
-    dst.current.push(doc);
-    go(Math.min(page, d.pages.length - 1));
-    choose(0);
+      snapshot = src.current.pop();
+    if (!snapshot) return;
+    const d = snapshot.doc;
+    notice(null);
+    dst.current.push({ doc, page, idx });
+    go(snapshot.page);
+    choose(snapshot.idx);
     put(d);
     save(d);
     last.current.tag = "";
@@ -272,6 +286,18 @@ export default function Studio() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) {
         e.preventDefault();
         undo(e.shiftKey);
+      }
+      if (
+        !typing &&
+        !e.isComposing &&
+        !e.repeat &&
+        !pan &&
+        b &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        e.preventDefault();
+        removeLayer(idx);
+        return;
       }
       if (!typing && b && e.key.startsWith("Arrow")) {
         e.preventDefault();
@@ -307,9 +333,10 @@ export default function Studio() {
       .join(" "),
   ).filter((g) => !bank[g]?.length);
   function edit(u: Partial<Project>, tag = "") {
+    notice(null);
     let now = Date.now();
     if (!tag || tag !== last.current.tag || now - last.current.at > 550) {
-      history.current.push(d);
+      history.current.push({ doc: d, page, idx });
       if (history.current.length > 60) history.current.shift();
     }
     future.current = [];
@@ -337,6 +364,20 @@ export default function Studio() {
     choose(i);
     set({ tab: 0, pan: false });
     requestAnimationFrame(() => text.current?.focus());
+  }
+  function removeLayer(index: number) {
+    if (!p.boxes[index]) return;
+    pagePatch({ boxes: p.boxes.filter((_, i) => i !== index) });
+    notice({ label: p.boxes[index].photo ? "ลบรูปแล้ว" : "ลบกล่องข้อความแล้ว" });
+    choose(index === idx ? -1 : index < idx ? idx - 1 : idx);
+  }
+  function insert(file: File) {
+    task("กำลังเพิ่มรูป…", async () => {
+      const item = await photoBox(file, p);
+      pagePatch({ boxes: [...p.boxes, item] });
+      choose(p.boxes.length);
+      set({ tab: 0, pan: false, zoom: 1 });
+    });
   }
   function add(copy = false) {
     let a =
@@ -481,7 +522,26 @@ export default function Studio() {
     });
   }
   return (
-    <main>
+    <main
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        if (!busy && !panel && e.dataTransfer.files[0])
+          insert(e.dataTransfer.files[0]);
+      }}
+      onPaste={(e) => {
+        const file = Array.from(e.clipboardData.files).find((f) =>
+          f.type.startsWith("image/"),
+        );
+        if (!busy && !panel && file) {
+          e.preventDefault();
+          insert(file);
+        }
+      }}
+    >
       <header>
         <button className="brand" onClick={files} aria-label="สมุดของฉัน">
           <svg
@@ -532,13 +592,40 @@ export default function Studio() {
               )}
             </div>
             <div>
-              <button onClick={() => source.current?.click()}>
+              <button
+                aria-label="เปิดไฟล์"
+                title="เปิดภาพหรือ PDF เป็นสมุดใหม่"
+                onClick={() => source.current?.click()}
+              >
                 <FileUp />
-                เปิดไฟล์
+                <span>เปิดไฟล์</span>
               </button>
-              <button onClick={() => add()}>
+              <button
+                aria-label="ข้อความ"
+                title="เพิ่มข้อความ"
+                onClick={() => add()}
+              >
                 <Plus />
-                ข้อความ
+                <span>ข้อความ</span>
+              </button>
+              <button
+                aria-label="เพิ่มรูป"
+                className="insertPhoto"
+                title="เพิ่มรูปในหน้านี้"
+                onClick={() => photoInput.current?.click()}
+              >
+                <ImagePlus />
+                เพิ่มรูป
+              </button>
+              <button
+                className="deleteItem"
+                aria-label="ลบชิ้นที่เลือก"
+                disabled={!b || pan}
+                title="ลบชิ้นที่เลือก (Delete)"
+                onClick={() => removeLayer(idx)}
+              >
+                <Trash2 />
+                <span>ลบ</span>
               </button>
             </div>
             <div>
@@ -594,9 +681,10 @@ export default function Studio() {
             {icon(
               "ลบหน้า",
               () => {
-                if (confirm("ลบหน้านี้?")) {
+                if (d.pages.length > 1) {
                   edit({ pages: d.pages.filter((_, i) => i !== page) });
-                  navigate(Math.max(0, page - 1));
+                  notice({ label: "ลบหน้า " + (page + 1) + " แล้ว" });
+                  navigate(Math.min(page, d.pages.length - 2));
                 }
               },
               <Trash2 />,
@@ -606,7 +694,7 @@ export default function Studio() {
         </section>
         <aside>
           <div className="tabs">
-            {["ข้อความ", "กระดาษ", "ชั้นงาน"].map((s, i) => (
+            {[b?.photo ? "รูปภาพ" : "ข้อความ", "กระดาษ", "ชั้นงาน"].map((s, i) => (
               <button
                 key={s}
                 className={tab === i ? "here" : ""}
@@ -624,7 +712,75 @@ export default function Studio() {
             ))}
           </div>
           <div className="controls">
-            {tab === 0 && (
+            {tab === 0 && b?.photo && (
+              <>
+                <div className="row">
+                  <b>รูปภาพ {idx + 1}</b>
+                  <div>
+                    {icon("สำเนารูป", () => add(true), <Copy />)}
+                    <button
+                      className="deleteItem"
+                      onClick={() => removeLayer(idx)}
+                    >
+                      <Trash2 />
+                      ลบรูป
+                    </button>
+                  </div>
+                </div>
+                <small className="photoName">{b.photo.name}</small>
+                <p>ลากรูปเพื่อย้าย ดึงมุมเพื่อปรับขนาด</p>
+                {range(
+                  "ความกว้าง",
+                  Math.round(b.width),
+                  1,
+                  Math.floor(Math.min(p.w, p.h / b.photo.ratio)),
+                  (width) =>
+                    change({
+                      width,
+                      x: Math.max(0, Math.min(b.x, p.w - width)),
+                      y: Math.max(
+                        0,
+                        Math.min(b.y, p.h - width * b.photo!.ratio),
+                      ),
+                    }),
+                  "",
+                )}
+                {range(
+                  "ความทึบ",
+                  b.alpha,
+                  0,
+                  100,
+                  (alpha) => change({ alpha }),
+                  "%",
+                )}
+                {range(
+                  "หมุน",
+                  b.angle,
+                  -180,
+                  180,
+                  (angle) => change({ angle }),
+                  "°",
+                )}
+                <div className="strip">
+                  <button
+                    onClick={() =>
+                      change({
+                        angle: 0,
+                        x: (p.w - b.width) / 2,
+                        y: (p.h - b.width * b.photo!.ratio) / 2,
+                      })
+                    }
+                  >
+                    จัดกึ่งกลาง
+                  </button>
+                  <button onClick={() => add()}>
+                    <Plus />
+                    เพิ่มข้อความ
+                  </button>
+                </div>
+              </>
+            )}
+            {tab === 0 && !b?.photo && (
               <>
                 {b ? (
                   <>
@@ -637,16 +793,7 @@ export default function Studio() {
                           <RefreshCw />,
                         )}
                         {icon("สำเนากล่อง", () => add(true), <Copy />)}
-                        {icon(
-                          "ลบกล่อง",
-                          () => {
-                            pagePatch({
-                              boxes: p.boxes.filter((v) => v !== b),
-                            });
-                            choose(0);
-                          },
-                          <Trash2 />,
-                        )}
+                        {icon("ลบกล่อง", () => removeLayer(idx), <Trash2 />)}
                       </div>
                     </div>
                     <textarea
@@ -862,6 +1009,14 @@ export default function Studio() {
             )}
             {tab === 1 && (
               <>
+                <button
+                  className="wide active"
+                  onClick={() => appendInput.current?.click()}
+                >
+                  <FilePlus2 />
+                  แทรกรูปหรือ PDF ต่อจากหน้านี้
+                </button>
+                <hr />
                 <b>พื้นหลังหน้า {page + 1}</b>
                 <button
                   className="wide active"
@@ -912,7 +1067,7 @@ export default function Studio() {
                 </p>
                 <button
                   className="wide"
-                  disabled={!b}
+                  disabled={!b || !!b.photo}
                   onClick={() => arrange()}
                 >
                   <ScanLine />
@@ -920,7 +1075,7 @@ export default function Studio() {
                 </button>
                 <button
                   className="wide"
-                  disabled={!b}
+                  disabled={!b || !!b.photo}
                   onClick={() => arrange(true)}
                 >
                   ย้ายไปพื้นที่ว่าง
@@ -960,12 +1115,18 @@ export default function Studio() {
                       key={v.id}
                     >
                       <button className="truncate" onClick={() => choose(i)}>
-                        {i + 1} · {v.text || "กล่องว่าง"}
+                        {i + 1} ·{" "}
+                        {v.photo ? "รูป · " + v.photo.name : v.text || "กล่องว่าง"}
                       </button>
                       {icon(
                         "ซ่อนหรือแสดง",
                         () => patch(v.id, { hidden: !v.hidden }),
                         v.hidden ? <EyeOff /> : <Eye />,
+                      )}
+                      {icon(
+                        "ลบชั้น " + (i + 1),
+                        () => removeLayer(i),
+                        <Trash2 />,
                       )}
                     </div>
                   ))
@@ -1023,6 +1184,38 @@ export default function Studio() {
             f.text()
               .then((data) => newPerson(validate(JSON.parse(data))))
               .catch(() => alert("อ่านไฟล์ลายมือไม่ได้"));
+        }}
+      />
+      <input
+        hidden
+        type="file"
+        ref={photoInput}
+        aria-label="เลือกรูปแทรก"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) insert(file);
+        }}
+      />
+      <input
+        hidden
+        type="file"
+        ref={appendInput}
+        aria-label="เลือกไฟล์แทรกหน้า"
+        accept="application/pdf,image/png,image/jpeg,image/webp"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file)
+            task("กำลังแทรกหน้า…", async () => {
+              const extra = await readFile(file, progress);
+              const pages = d.pages.slice();
+              pages.splice(page + 1, 0, ...extra);
+              edit({ pages });
+              navigate(page + 1);
+              set({ tab: 0 });
+            });
         }}
       />
       <dialog ref={dialog} onCancel={() => open("")}>
@@ -1216,6 +1409,15 @@ export default function Studio() {
         <button role="alert" className="error" onClick={() => warn("")}>
           {err} ×
         </button>
+      )}
+      {deleted && !panel && !busy && (
+        <div className="removed" role="status">
+          {deleted.label}
+          <button onClick={() => undo()}>
+            <Undo2 />
+            กู้คืน
+          </button>
+        </div>
       )}
       {busy && (
         <div className="wait" role="status">

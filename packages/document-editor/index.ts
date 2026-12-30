@@ -230,19 +230,61 @@ export function clipped(p: Sheet, b: Box, h: number) {
     }),
   );
 }
+// Keep the normalized image in the project so history, copies and deletion share its lifetime.
+export async function photoBox(file: File, page: Sheet): Promise<Box> {
+  if (!/^image\/(png|jpeg|webp)$/i.test(file.type))
+    throw Error("เลือกรูป PNG, JPG หรือ WebP");
+  if (file.size > 25 * 1024 * 1024) throw Error("รูปใหญ่เกิน 25 MB");
+  const image = await createImageBitmap(file).catch(() => {
+    throw Error("อ่านรูปไม่ได้ ลองเลือกไฟล์อื่น");
+  });
+  try {
+    const scale = Math.min(1, 2400 / Math.max(image.width, image.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(image.width * scale));
+    c.height = Math.max(1, Math.round(image.height * scale));
+    c.getContext("2d")!.drawImage(image, 0, 0, c.width, c.height);
+    const ratio = c.height / c.width;
+    const width = Math.min(page.w * 0.55, (page.h * 0.46) / ratio);
+    const data = await blob(
+      c,
+      file.type === "image/jpeg" ? "image/jpeg" : "image/png",
+    );
+    return {
+      ...box(),
+      photo: { data, ratio, name: file.name },
+      width,
+      x: (page.w - width) / 2,
+      y: (page.h - width * ratio) / 2,
+    };
+  } finally {
+    image.close();
+  }
+}
 export async function flatten(p: Sheet, bank: Bank) {
   let { a } = await background(p),
     c = a.getContext("2d")!;
   for (let b of p.boxes)
-    if (b.text && !b.hidden) {
-      let { canvas, h, tooWide } = raster(b, bank);
+    if ((b.text || b.photo) && !b.hidden) {
+      const text = b.photo ? undefined : raster(b, bank);
+      const h = b.photo ? b.width * b.photo.ratio : text!.h;
+      const tooWide = text?.tooWide;
       if (tooWide || clipped(p, b, h))
-        throw Error("ข้อความล้นหน้า กรุณาย้ายหรือย่อกล่อง");
+        throw Error(
+          b.photo ? "รูปล้นหน้า กรุณาย้ายหรือย่อรูป" : "ข้อความล้นหน้า กรุณาย้ายหรือย่อกล่อง",
+        );
       c.save();
       c.translate(b.x, b.y);
       c.rotate((b.angle * Math.PI) / 180);
       c.globalAlpha = b.alpha / 100;
-      c.drawImage(canvas, 0, 0, b.width, h);
+      if (b.photo) {
+        const bitmap = await createImageBitmap(b.photo.data);
+        try {
+          c.drawImage(bitmap, 0, 0, b.width, h);
+        } finally {
+          bitmap.close();
+        }
+      } else c.drawImage(text!.canvas, 0, 0, b.width, h);
       c.restore();
     }
   return a;
