@@ -9,7 +9,10 @@ export type Sheet = {
   rotation: number;
   boxes: Box[];
 };
+export type Folder = { id: string; name: string; color: string };
 export type Project = {
+  folder?: string;
+  color?: string;
   id: string;
   title: string;
   updated: number;
@@ -18,6 +21,7 @@ export type Project = {
 };
 export type Profile = { id: string; title: string; bank: Bank };
 class Local extends Dexie {
+  folders!: Table<Folder, string>;
   projects!: Table<Project, string>;
   profiles!: Table<Profile, string>;
   images!: Table<{ id: string; blob: Blob }, string>;
@@ -28,6 +32,7 @@ class Local extends Dexie {
       profiles: "id",
       images: "id",
     });
+    this.version(2).stores({ projects: "id,updated,folder", folders: "id" });
   }
 }
 export const db = new Local();
@@ -261,7 +266,7 @@ export async function photoBox(file: File, page: Sheet): Promise<Box> {
     image.close();
   }
 }
-export async function flatten(p: Sheet, bank: Bank) {
+export async function flatten(p: Sheet, bank: Bank, preview = false) {
   let { a } = await background(p),
     c = a.getContext("2d")!;
   for (let b of p.boxes)
@@ -269,7 +274,7 @@ export async function flatten(p: Sheet, bank: Bank) {
       const text = b.photo ? undefined : raster(b, bank);
       const h = b.photo ? b.width * b.photo.ratio : text!.h;
       const tooWide = text?.tooWide;
-      if (tooWide || clipped(p, b, h))
+      if (!preview && (tooWide || clipped(p, b, h)))
         throw Error(
           b.photo ? "รูปล้นหน้า กรุณาย้ายหรือย่อรูป" : "ข้อความล้นหน้า กรุณาย้ายหรือย่อกล่อง",
         );
@@ -316,4 +321,30 @@ export async function pdfExport(
     doc.addImage(a.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, w, h);
   }
   return doc.output("blob");
+}
+
+export async function readBatch(files: File[], progress: (s: string) => void) {
+  const pages: Sheet[] = [];
+  for (const [i, file] of files.entries()) {
+    try {
+      const status = (message: string) =>
+        progress(
+          i + 1 + " / " + files.length + " · " + file.name + " · " + message,
+        );
+      status("กำลังนำเข้า");
+      const extra = await readFile(file, status);
+      if (!extra.length) throw Error("ไม่พบหน้าเอกสาร");
+      pages.push(...extra);
+    } catch (error) {
+      await db.images.bulkDelete(
+        pages.flatMap((p) => (p.asset ? [p.asset] : [])),
+      );
+      throw Error(
+        file.name +
+          " · " +
+          (error instanceof Error ? error.message : "อ่านไฟล์ไม่ได้"),
+      );
+    }
+  }
+  return pages;
 }

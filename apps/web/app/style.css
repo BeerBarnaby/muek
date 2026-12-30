@@ -913,3 +913,446 @@ h2 {
   color: #c1dcff;
   font-weight: 600;
 }
+.workspace {
+  height: 100%;
+  overflow: auto;
+  color: #1c314e;
+  background: #f6f8fb;
+  font-family: system-ui, sans-serif;
+}
+.workspace button {
+  border: 0;
+  background: transparent;
+  font-weight: 550;
+}
+.workspace button:hover {
+  background: #203c7610;
+}
+.workspace .primary {
+  color: white;
+  background: #225acf;
+}
+.workspace .primary:hover {
+  background: #1647ae;
+}
+.workspace .deleteItem {
+  color: #ad382a;
+}
+.shelfBar {
+  background: #1c468a;
+  color: white;
+}
+.shelfInner {
+  width: min(1160px, 92%);
+  margin: auto;
+}
+.shelfBar .shelfInner,
+.shelfHeading,
+.shelfRow,
+.shelfTitle,
+.actions,
+.shelfSearch,
+.folderTile,
+.shelfColors,
+.shelfNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shelfBar .shelfInner {
+  height: 70px;
+  gap: 20px;
+}
+.workspace .muekMark {
+  font-size: 24px;
+  padding: 0;
+  gap: 9px;
+}
+.muekMark svg {
+  width: 44px;
+  height: 36px;
+  stroke-width: 3.2;
+}
+.shelfSearch {
+  margin-left: auto;
+  background: #ffffff22;
+  padding: 0 13px;
+  height: 39px;
+  width: min(350px, 50%);
+  border-radius: 11px;
+}
+.shelfSearch input {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  font-size: 16px;
+  outline: none;
+}
+.shelfSearch:focus-within {
+  box-shadow: 0 0 0 2px #d6e5ff;
+}
+.shelfSearch input::placeholder {
+  color: #dbe8ff;
+  font-size: 14px;
+}
+.shelfContent {
+  padding: 36px 0 72px;
+}
+.shelfHeading,
+.shelfRow,
+.shelfEnd {
+  justify-content: space-between;
+}
+.shelfHeading {
+  flex-wrap: wrap;
+}
+.shelfTitle {
+  min-width: 0;
+  max-width: 100%;
+}
+.shelfTitle h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+.shelfTitle button,
+.shelfRow button {
+  color: #3761a2;
+}
+.actions button {
+  border-radius: 10px;
+  min-height: 43px;
+  padding: 8px 17px;
+}
+.actions button:first-child {
+  color: #2354a5;
+  background: white;
+  box-shadow: 0 0 0 1px #d5dfed;
+}
+.shelfRow {
+  margin: 28px 0 12px;
+}
+.shelfRow h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.shelfRow h2 small {
+  font-size: 14px;
+  padding-left: 5px;
+}
+.workspace small {
+  color: #64758c;
+  font-weight: 400;
+}
+.folderGrid,
+.bookGrid {
+  display: grid;
+  gap: 22px;
+}
+.folderGrid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  padding-bottom: 27px;
+  border-bottom: 1px solid #dbe2ec;
+}
+.folderTile,
+.workspace .firstFolder {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px 6px #25405d09;
+  border: 1px solid #dfe6f0;
+  gap: 0;
+  padding-right: 7px;
+}
+.folderTile .icon {
+  flex: none;
+  color: #697c98;
+}
+.workspace .folderOpen,
+.workspace .firstFolder {
+  justify-content: flex-start;
+  gap: 16px;
+  text-align: left;
+  padding: 20px 14px;
+  flex: 1;
+}
+.workspace .firstFolder {
+  border: 1.5px dashed #adc2e1;
+  background: #edf3fc;
+  color: #214984;
+}
+.firstFolder svg {
+  margin-left: auto;
+}
+.folderOpen span:last-child,
+.firstFolder span:nth-child(2) {
+  min-width: 0;
+}
+.folderOpen b,
+.folderOpen small,
+.firstFolder small,
+.coverButton b,
+.coverButton > small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tabFolder {
+  display: block;
+  flex: none;
+  width: 46px;
+  height: 32px;
+  position: relative;
+  background: currentColor;
+  border-radius: 5px;
+  margin-top: 5px;
+  box-shadow: 0 4px 5px #13234713;
+}
+.tabFolder:before,
+.tabFolder:after {
+  content: "";
+  position: absolute;
+  left: 0;
+}
+.tabFolder:before {
+  width: 50%;
+  height: 10px;
+  top: -5px;
+  border-radius: 5px 6px 0 0;
+  background: currentColor;
+}
+.tabFolder:after {
+  inset: 6px 0 0;
+  background: linear-gradient(#ffffff4a, #ffffff12), currentColor;
+  box-shadow: 0 -3px 0 -1px #f9fbff;
+  border-radius: 4px;
+  transform: skew(-4deg);
+  transform-origin: bottom;
+}
+.bookGrid {
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 25px 20px;
+}
+.bookCard {
+  position: relative;
+  min-width: 0;
+}
+.workspace .blankBook,
+.coverScene {
+  width: 100%;
+  aspect-ratio: 0.89;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+}
+.workspace .blankBook {
+  align-self: start;
+  flex-direction: column;
+  border: 1.5px dashed #a8bfdb;
+  color: #2458ab;
+  background: #eff4fc;
+  gap: 12px;
+}
+.blankBook span {
+  background: white;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  box-shadow: 0 3px 12px #12366413;
+}
+.blankBook svg {
+  width: 24px;
+  height: 24px;
+}
+.workspace .coverButton,
+.workspace .coverButton:hover {
+  background: transparent;
+  display: block;
+  text-align: left;
+  padding: 0;
+  width: 100%;
+  font-size: 15px;
+}
+.coverScene {
+  position: relative;
+  overflow: hidden;
+}
+.bookPaper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 83%;
+  width: 79%;
+  position: relative;
+  transition: transform 0.18s;
+}
+.coverButton:hover .bookPaper {
+  transform: translateY(-3px);
+}
+.bookPaper canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  background: white;
+  box-shadow:
+    0 1px 0 1px #ffffff,
+    0 3px 0 #d1d8e1,
+    0 4px 0 white,
+    0 7px 15px #17294928;
+}
+.bookPaper small {
+  position: absolute;
+}
+.coverScene i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+}
+.coverScene small {
+  background: #203656da;
+  color: white;
+  border-radius: 6px;
+  position: absolute;
+  bottom: 9px;
+  right: 9px;
+  padding: 2px 7px;
+  font-size: 12px;
+}
+.coverButton b {
+  margin: 10px 35px 2px 3px;
+}
+.coverButton > small {
+  margin: 0 34px 0 3px;
+  font-size: 13px;
+}
+.bookMenu {
+  position: absolute;
+  bottom: 9px;
+  right: 0;
+  color: #516888;
+}
+.shelfNote {
+  font-size: 14px;
+  color: #576987;
+  margin: 38px 0 6px;
+}
+.shelfColors {
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.shelfColors button {
+  color: white;
+  width: 35px;
+  min-height: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0;
+}
+.shelfColors button[aria-pressed="true"] {
+  outline: 2px solid #142c52;
+  outline-offset: 2px;
+}
+.shelfEnd {
+  margin-top: 20px;
+}
+.workspace form label {
+  display: block;
+  margin: 12px 0;
+}
+.workspace form label input {
+  margin-top: 6px;
+}
+.workspace [role="alert"] {
+  color: #a33;
+}
+@media (max-width: 630px) {
+  .shelfContent {
+    padding-top: 20px;
+  }
+  .shelfBar .shelfInner {
+    height: 60px;
+    gap: 6px;
+  }
+  .workspace .muekMark {
+    font-size: 19px;
+    gap: 6px;
+  }
+  .muekMark svg {
+    width: 32px;
+  }
+  .shelfSearch {
+    height: 35px;
+    padding: 0 8px;
+    gap: 6px;
+    width: 55%;
+  }
+  .shelfSearch input::placeholder {
+    font-size: 12px;
+  }
+  .shelfTitle h1 {
+    font-size: 23px;
+  }
+  .shelfTitle {
+    gap: 3px;
+  }
+  .shelfTitle button {
+    padding-inline: 3px;
+  }
+  .actions {
+    width: 100%;
+  }
+  .actions button {
+    flex: 1;
+  }
+  .shelfRow {
+    margin: 16px 0 8px;
+  }
+  .shelfRow h2 {
+    font-size: 16px;
+  }
+  .shelfRow button {
+    font-size: 13px;
+    padding-right: 0;
+  }
+  .folderGrid,
+  .bookGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .folderGrid {
+    padding-bottom: 18px;
+  }
+  .firstFolder {
+    grid-column: 1/-1;
+  }
+  .workspace .firstFolder {
+    padding: 14px;
+  }
+  .workspace .folderOpen {
+    gap: 9px;
+    padding: 17px 3px 17px 10px;
+  }
+  .folderTile {
+    padding-right: 1px;
+  }
+  .folderTile .icon {
+    width: 30px;
+  }
+  .folderTile .tabFolder {
+    width: 29px;
+    height: 22px;
+  }
+  .coverButton b {
+    font-size: 14px;
+  }
+  .shelfNote {
+    font-size: 13px;
+  }
+}

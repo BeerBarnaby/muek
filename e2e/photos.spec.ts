@@ -4,6 +4,9 @@ test("images stay in the current notebook and deletions can be restored", async 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page
+    .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
+    .click();
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const text = page.locator('textarea[aria-label="ข้อความ"]');
@@ -34,6 +37,9 @@ test("images stay in the current notebook and deletions can be restored", async 
     page.getByText("บันทึกในเครื่องแล้ว", { exact: false }).first(),
   ).toBeVisible();
   await page.reload();
+  await page
+    .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
+    .click();
   await expect(text).toHaveValue(original);
   await button("ชั้นงาน").click();
   await page.getByText(/2 · รูป · sample/).click();

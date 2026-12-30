@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 test("edit, duplicate, undo, reload and export", async ({ page }) => {
   await page.goto("/");
+  await page
+    .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
+    .click();
   const input = page.locator("textarea");
   await input.fill("กี่ น้ำ\nแบบทดสอบ");
   const click = (name: string) =>
@@ -13,6 +16,9 @@ test("edit, duplicate, undo, reload and export", async ({ page }) => {
     "บันทึกในเครื่องแล้ว",
   );
   await page.reload();
+  await page
+    .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
+    .click();
   await expect(input).toHaveValue("กี่ น้ำ\nแบบทดสอบ");
   await click("ส่งออก");
   const event = page.waitForEvent("download");
@@ -24,6 +30,9 @@ test("Thai presets persist and change both exported formats", async ({
   page,
 }) => {
   await page.goto("/");
+  await page
+    .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
+    .click();
   await page.locator("textarea").fill("วันนี้มีความสุข กี่ น้ำ 123");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
@@ -73,6 +82,9 @@ test("Thai presets persist and change both exported formats", async ({
   expect(png.size).toBe(families.length);
   expect(pdf.size).toBe(families.length);
   await page.reload();
+  await page
+    .getByRole("button", { name: "เปิด บันทึกถึงตัวเอง", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Mali", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
