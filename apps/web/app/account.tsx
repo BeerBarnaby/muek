@@ -134,6 +134,18 @@ export default function Account() {
         สมุดและลายมืออยู่ในเบราว์เซอร์นี้ ทุกบัญชีบนเครื่องนี้ที่ใช้เบราว์เซอร์โปรไฟล์เดียวกันเปิดดูได้
         ไม่มีการซิงก์ข้ามเครื่อง
       </p>
+      <p style={{ fontSize: 13, marginBottom: 12 }}>
+        {!user &&
+          "ใช้สมุดได้โดยไม่ต้องล็อกอิน เมื่อกดเข้าสู่ระบบ หมึกจะเชื่อมต่อ Google และใช้คุกกี้เพื่อยืนยันตัวตน "}
+        <a
+          style={{ color: "#2354a5", textDecoration: "underline" }}
+          href="/policies.html#cookies"
+          target="_blank"
+          rel="noopener"
+        >
+          คุกกี้และความเป็นส่วนตัว
+        </a>
+      </p>
       <div role="status">
         {state === "checking"
           ? "กำลังตรวจสอบบัญชี…"

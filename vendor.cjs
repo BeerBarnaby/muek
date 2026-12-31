@@ -12,6 +12,12 @@ for (const f of [
     "apps/web/public/vendor/" +
       (f.endsWith("LICENSE") ? f.split("/")[0] + ".txt" : f.split("/").at(-1)),
   );
+for (const name of ["react", "react-dom", "dexie", "lucide-react"]) {
+  fs.copyFileSync(
+    "node_modules/" + name + "/LICENSE",
+    "apps/web/public/vendor/" + name + ".txt",
+  );
+}
 const notices = [];
 for (const family of [
   "playpen-sans-thai",

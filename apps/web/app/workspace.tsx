@@ -555,6 +555,46 @@ export default function Workspace({
           เลือกรูปหรือ PDF หลายไฟล์เพื่อต่อหน้าในสมุดเดียวกัน
         </p>
         <small>เก็บสมุดและโฟลเดอร์ไว้ในเบราว์เซอร์นี้</small>
+        <nav
+          aria-label="ข้อมูลและข้อตกลง"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            height: "auto",
+            gap: "4px 18px",
+            marginTop: 14,
+            background: "transparent",
+            position: "static",
+            justifyContent: "flex-start",
+            border: 0,
+            padding: 0,
+          }}
+        >
+          {[
+            ["cookies", "คุกกี้"],
+            ["privacy", "นโยบายความเป็นส่วนตัว"],
+            ["terms", "ข้อกำหนดการให้บริการ"],
+            ["licenses", "ใบอนุญาต"],
+            ["community", "แนวทางปฏิบัติของชุมชน"],
+            ["contact", "ติดต่อเรา"],
+          ].map(([id, title]) => (
+            <a
+              key={id}
+              href={"/policies.html#" + id}
+              target="_blank"
+              rel="noopener"
+              style={{
+                fontSize: 13,
+                color: "#355980",
+                padding: "8px 0",
+                textDecoration: "underline",
+                textUnderlineOffset: 4,
+              }}
+            >
+              {title}
+            </a>
+          ))}
+        </nav>
         {error && !draft && <p role="alert">{error}</p>}
       </div>
       <dialog ref={modal} onCancel={() => edit(undefined)}>
